@@ -10,6 +10,15 @@
   const esc = s => String(s).replace(/[&<>"']/g, ch =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
+  // ---------- Formato del curso (horas, duración, sesiones; null = por confirmar) ----------
+  const fmt = c => ({
+    totalHours: F.totalHours, duration: `${F.weeks} semanas`, sessions: F.sessions,
+    sessionHours: F.sessionHours, perWeek: F.perWeek, ...(c.format || {})
+  });
+  const durationText = c => { const f = fmt(c); return f.duration ? `${f.totalHours} h · ${f.duration}` : f.sessions ? `${f.totalHours} h · ${f.sessions} sesiones` : `${f.totalHours} h`; };
+  const classesText = c => { const f = fmt(c); return f.sessions ? (f.sessionHours ? `${f.sessions} de ${f.sessionHours} h` : `${f.sessions} sesiones`) : 'Por confirmar'; };
+  const frequencyText = c => { const f = fmt(c); return f.perWeek ? `${f.perWeek} por semana` : 'Por confirmar'; };
+
   // ---------- Precios (PRICING en data.js) ----------
   const money = n => `${F.currency} ${Number.isInteger(n) ? n : n.toFixed(2)}`;
   const pricing = c => PRICING[c.slug] || { price: 0 };
@@ -62,7 +71,7 @@
           ${c.tool ? `<p class="course-tool"><i class="fa-solid fa-toolbox" aria-hidden="true"></i> ${esc(c.tool)}</p>` : ''}
           <p class="course-summary">${esc(c.summary)}</p>
           <ul class="course-meta">
-            <li><i class="fa-regular fa-clock" aria-hidden="true"></i> ${F.totalHours} h · ${F.weeks} semanas</li>
+            <li><i class="fa-regular fa-clock" aria-hidden="true"></i> ${durationText(c)}</li>
             <li><i class="fa-solid fa-video" aria-hidden="true"></i> Online en vivo</li>
             <li><i class="fa-regular fa-calendar" aria-hidden="true"></i> Inicio: ${startLabel(c.slug)}</li>
           </ul>
@@ -104,7 +113,7 @@
         <div class="upcoming-icon area-${c.area}"><i class="${c.icon}" aria-hidden="true"></i></div>
         <div class="upcoming-info">
           <h3>${esc(c.name)}</h3>
-          <p>${esc(c.tag)} · ${F.sessions} clases de ${F.sessionHours} h · ${F.perWeek} por semana</p>
+          <p>${esc(c.tag)} · ${durationText(c)}${fmt(c).perWeek ? ` · ${fmt(c).perWeek} por semana` : ''}</p>
         </div>
         <div class="upcoming-date">
           <span>Inicio</span>
@@ -238,9 +247,9 @@
                 ${enrollPrice(c)}
                 <ul class="enroll-facts">
                   <li><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>Inicio</span><strong>${startLabel(c.slug)}</strong></li>
-                  <li><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Duración</span><strong>${F.totalHours} h · ${F.weeks} semanas</strong></li>
-                  <li><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Clases</span><strong>${F.sessions} de ${F.sessionHours} h</strong></li>
-                  <li><i class="fa-solid fa-repeat" aria-hidden="true"></i><span>Frecuencia</span><strong>${F.perWeek} por semana</strong></li>
+                  <li><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Duración</span><strong>${fmt(c).duration ? `${fmt(c).totalHours} h · ${fmt(c).duration}` : `${fmt(c).totalHours} h`}</strong></li>
+                  <li><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Clases</span><strong>${classesText(c)}</strong></li>
+                  <li><i class="fa-solid fa-repeat" aria-hidden="true"></i><span>Frecuencia</span><strong>${frequencyText(c)}</strong></li>
                   <li><i class="fa-solid fa-video" aria-hidden="true"></i><span>Modalidad</span><strong>${F.modality}</strong></li>
                   <li><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Grabaciones</span><strong>${F.recordingsMonths} meses</strong></li>
                 </ul>

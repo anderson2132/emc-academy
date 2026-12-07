@@ -1699,6 +1699,7 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           <div class="panel-card-head full"><h3>Editar: ${esc(c.name)}</h3><button class="btn btn-ghost btn-xs" type="button" id="close-course">Cerrar</button></div>
           <div class="field"><label for="cf-name">Nombre</label><input id="cf-name" name="name" value="${esc(c.name)}" minlength="2" maxlength="80" required></div>
           <div class="field"><label for="cf-price">Precio (S/)</label><input id="cf-price" name="price" inputmode="decimal" value="${(c.priceCents / 100).toFixed(2).replace(/\.00$/, '')}" required></div>
+          <div class="field"><label for="cf-hours">Horas totales</label><input id="cf-hours" name="totalHours" type="number" min="1" max="500" step="1" value="${c.totalHours ?? 32}" required></div>
           <div class="field"><label for="cf-status">Estado</label><select id="cf-status" name="status">${Object.entries(COURSE_STATUS).map(([v, [l]]) => `<option value="${v}" ${v === c.status ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           <div class="field"><label>Duración</label><input value="${c.totalHours} horas" disabled></div>
           <div class="field full"><label for="cf-summary">Resumen</label><textarea id="cf-summary" name="summary" minlength="10" maxlength="400" required>${esc(c.summary)}</textarea></div>
@@ -1723,7 +1724,7 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           await api(`/admin/courses/${id}`, {
             method: 'PATCH',
             body: {
-              name: f.name.value.trim(), priceCents, status: f.status.value, summary: f.summary.value.trim(),
+              name: f.name.value.trim(), priceCents, totalHours: Number(f.totalHours.value), status: f.status.value, summary: f.summary.value.trim(),
               objective: f.objective.value, audience: f.audience.value,
               requirements: lines(f.requirements.value), modules: lines(f.modules.value)
             }

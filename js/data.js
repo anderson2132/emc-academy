@@ -19,7 +19,7 @@ const CONFIG = {
   }
 };
 
-/* Datos comunes a todos los cursos (definidos por el negocio) */
+/* Formato por defecto de los cursos; un curso puede cambiarlo con `format` (null = por confirmar). */
 const COURSE_FORMAT = {
   currency: 'S/',
   totalHours: 32,
@@ -40,7 +40,7 @@ const COURSE_FORMAT = {
  */
 const PRICING = {
   python:             { regular: 550, price: 420, discountLabel: '23.64', plans: [{ n: 2, amount: 210 }] },
-  'fundamento-de-ia': { price: 650 },
+  'fundamento-de-ia': { regular: 549, price: 420, discountLabel: '23', plans: [{ n: 2, amount: 210 }] },
   ciberseguridad:     { price: 650 },
   'coding-explorers': { regular: 600, price: 480, plans: [{ n: 2, amount: 240 }, { deposit: 100, n: 2, amount: 190 }] },
   'game-creators':    { regular: 600, price: 480, plans: [{ n: 2, amount: 240 }, { deposit: 100, n: 2, amount: 190 }] },
@@ -58,6 +58,7 @@ const AREAS = {
 const COURSES = [
   {
     slug: 'python',
+    format: { totalHours: 60, duration: '2.5 meses', sessions: null, sessionHours: null, perWeek: null },
     name: 'Programación con Python Aplicado a la Inteligencia Artificial',
     line: 'programas',
     area: 'programacion',
@@ -78,7 +79,8 @@ const COURSES = [
   },
   {
     slug: 'fundamento-de-ia',
-    name: 'Fundamento de IA',
+    name: 'IA Generativa y Agentes Inteligentes',
+    format: { totalHours: 32, duration: null, sessions: 11, sessionHours: null, perWeek: null },
     line: 'programas',
     area: 'ia',
     icon: 'fa-solid fa-brain',
@@ -198,11 +200,11 @@ const TEACHERS = [
 const FAQ = [
   {
     q: '¿Cómo son las clases?',
-    a: 'Son 100% online y en vivo por Zoom. Cada curso tiene 16 clases de 2 horas, dos veces por semana (32 horas en 8 semanas).'
+    a: 'Son 100% online y en vivo por Zoom. Ciberseguridad y los niveles Kids & Teens tienen 16 clases de 2 horas, dos veces por semana (32 horas en 8 semanas). Programación con Python Aplicado a la Inteligencia Artificial dura 60 horas en 2.5 meses, e IA Generativa y Agentes Inteligentes tiene 32 horas en 11 sesiones.'
   },
   {
     q: '¿Cuánto cuesta cada curso?',
-    a: 'Programación con Python Aplicado a la Inteligencia Artificial cuesta S/ 420 (antes S/ 550), al contado o en 2 cuotas de S/ 210. Fundamento de IA y Ciberseguridad cuestan S/ 650 en un solo pago. Los cursos Kids & Teens tienen precio especial: Coding Explorers y Game Creators S/ 480 (antes S/ 600) y Young Developers S/ 500 (antes S/ 650), en pago completo, en 2 cuotas o con una reserva de S/ 100 más 2 cuotas.'
+    a: 'Programación con Python Aplicado a la Inteligencia Artificial cuesta S/ 420 (antes S/ 550), al contado o en 2 cuotas de S/ 210. IA Generativa y Agentes Inteligentes cuesta S/ 420 (antes S/ 549), al contado o en 2 cuotas de S/ 210. Ciberseguridad cuesta S/ 650 en un solo pago. Los cursos Kids & Teens tienen precio especial: Coding Explorers y Game Creators S/ 480 (antes S/ 600) y Young Developers S/ 500 (antes S/ 650), en pago completo, en 2 cuotas o con una reserva de S/ 100 más 2 cuotas.'
   },
   {
     q: '¿Cómo me inscribo?',

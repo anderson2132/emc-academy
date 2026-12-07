@@ -1,6 +1,7 @@
 ﻿<#
   EMC Academy — deja la base de Azure EN CERO: borra todo, aplica las migraciones y carga
   los datos iniciales (6 cursos + temarios + administrador de ADMIN_EMAIL/ADMIN_PASSWORD).
+  Las migraciones las aplica la propia API al reiniciarse.
   Con -TestUsers también crea las cuentas de prueba (contraseñas TEST_*_PASSWORD de backend\.env).
 
   Uso (desde la raíz del repo, con `az login` en la cuenta del proyecto):
@@ -49,6 +50,21 @@ try {
   & "$PgBin\psql.exe" "$base`?sslmode=require" -v ON_ERROR_STOP=1 -q -c 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;'
   Assert-Ok 'Borrar esquema'
 
+  # Las migraciones las aplica la API al arrancar (prisma migrate deploy en Linux). Desde Windows,
+  # el motor de migraciones de Prisma falla de forma intermitente (P1001) contra Azure.
+  Write-Host 'Reiniciando la API para que aplique las migraciones...' -ForegroundColor Cyan
+  $rev = Invoke-Az containerapp revision list -g $ResourceGroup -n emcacad-api --query "[?properties.active].name | [0]" -o tsv
+  Invoke-Az containerapp revision restart -g $ResourceGroup -n emcacad-api --revision $rev -o none
+  $expected = @(Get-ChildItem (Join-Path $root 'backend\prisma\migrations') -Directory).Count
+  $applied = 0
+  for ($i = 0; $i -lt 40 -and $applied -lt $expected; $i++) {
+    Start-Sleep -Seconds 15
+    $r = & "$PgBin\psql.exe" "$base`?sslmode=require" -At -c "select count(*) from _prisma_migrations where finished_at is not null" 2>$null
+    if ($LASTEXITCODE -eq 0) { $applied = [int]"$r" }
+    Write-Host "  migraciones aplicadas: $applied/$expected"
+  }
+  if ($applied -lt $expected) { throw 'La API no aplicó las migraciones a tiempo (revisa los logs de la Container App).' }
+
   # Fuerza la base de Azure: estas variables ganan a backend\.env (loadEnvFile no las pisa).
   # sslmode=require: el motor de migraciones de Prisma en Windows no valida la CA de Azure con
   # verify-full (P1001). Sigue cifrado, y node-postgres trata require como verify-full.
@@ -62,10 +78,8 @@ try {
 
   Push-Location (Join-Path $root 'backend')
   try {
-    Write-Host 'Aplicando migraciones...' -ForegroundColor Cyan
-    & npx prisma migrate deploy; Assert-Ok 'prisma migrate deploy'
     Write-Host 'Cargando cursos y administrador...' -ForegroundColor Cyan
-    & npx prisma db seed; Assert-Ok 'prisma db seed'
+    & npx tsx prisma/seed.ts; Assert-Ok 'seed'
     if ($TestUsers) {
       foreach ($k in 'TEST_ADMIN_PASSWORD', 'TEST_TEACHER_PASSWORD', 'TEST_STUDENT_PASSWORD', 'TEST_GUARDIAN_PASSWORD') {
         if (-not $be[$k]) { throw "Falta $k en backend\.env (las contraseñas por defecto son públicas)." }
@@ -83,7 +97,4 @@ try {
   Remove-Item env:DATABASE_URL, env:DATABASE_URL_UNPOOLED -ErrorAction SilentlyContinue
 }
 
-Write-Host 'Reiniciando la API...' -ForegroundColor Cyan
-$rev = Invoke-Az containerapp revision list -g $ResourceGroup -n emcacad-api --query "[?properties.active].name | [0]" -o tsv
-Invoke-Az containerapp revision restart -g $ResourceGroup -n emcacad-api --revision $rev -o none
 Write-Host 'Listo.' -ForegroundColor Green

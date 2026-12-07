@@ -57,8 +57,14 @@ param apiImage string = ''
 @maxValue(1)
 param apiMinReplicas int = 0
 
-@description('Origen público del frontend si se usa dominio propio (p. ej. https://www.emcacademy.pe). Vacío = el de la Container App.')
-param frontendUrlOverride string = ''
+@description('Dirección principal propia (p. ej. www.emcacademy.pe). Vacío = la de la Container App.')
+param customDomain string = ''
+
+@description('Hosts que redirigen a customDomain (p. ej. emcacademy.pe). El host *.azurecontainerapps.io se agrega solo.')
+param redirectHosts array = []
+
+@description('Dominios ya asociados a la Container App con su certificado ({name, certificateId, bindingType}). deploy.ps1 los conserva.')
+param customDomainBindings array = []
 
 @description('Tope de archivos nuevos por mes (GB). Lo hace cumplir la API al subir.')
 param storageMonthlyQuotaGb int = 5
@@ -127,7 +133,7 @@ resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01'
     cors: {
       corsRules: [
         {
-          allowedOrigins: ['https://${appName}.${env.properties.defaultDomain}']
+          allowedOrigins: union(['https://${appName}.${env.properties.defaultDomain}'], empty(customDomain) ? [] : ['https://${customDomain}'])
           allowedMethods: ['GET', 'HEAD', 'PUT']
           allowedHeaders: ['*']
           exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges']
@@ -233,8 +239,11 @@ resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
   }
 }
 
-var apiOrigin = 'https://${appName}.${env.properties.defaultDomain}'
-var frontendUrl = empty(frontendUrlOverride) ? apiOrigin : frontendUrlOverride
+var defaultHost = '${appName}.${env.properties.defaultDomain}'
+var apiOrigin = 'https://${defaultHost}'
+var publicOrigin = empty(customDomain) ? apiOrigin : 'https://${customDomain}'
+var frontendUrl = publicOrigin
+var allRedirectHosts = empty(customDomain) ? [] : concat(redirectHosts, [defaultHost])
 
 var oidcSecrets = concat(
   empty(googleClientId) ? [] : [
@@ -274,6 +283,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: targetPort
         transport: 'auto'
         allowInsecure: false
+        customDomains: customDomainBindings
       }
       secrets: concat([
         { name: 'database-url', value: databaseUrl }
@@ -293,7 +303,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'JWT_ACCESS_SECRET', secretRef: 'jwt-access-secret' }
             { name: 'FRONTEND_URL', value: frontendUrl }
             { name: 'CORS_ORIGINS', value: frontendUrl }
-            { name: 'API_PUBLIC_URL', value: apiOrigin }
+            { name: 'API_PUBLIC_URL', value: publicOrigin }
+            { name: 'CANONICAL_HOST', value: customDomain }
+            { name: 'REDIRECT_HOSTS', value: join(allRedirectHosts, ',') }
             { name: 'COOKIE_SAMESITE', value: 'lax' }
             { name: 'MICROSOFT_TENANT', value: microsoftTenant }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
@@ -345,7 +357,8 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = if (!empty(budgetEm
 }
 
 output storageAccountName string = storage.name
-output apiUrl string = apiOrigin
+output apiUrl string = publicOrigin
+output defaultUrl string = apiOrigin
 output apiName string = api.name
 output postgresHost string = pg.properties.fullyQualifiedDomainName
 output postgresName string = pg.name

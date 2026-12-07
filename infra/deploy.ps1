@@ -58,6 +58,8 @@ $defaults = [ordered]@{
   MICROSOFT_CLIENT_SECRET = "$($backendEnv['MICROSOFT_CLIENT_SECRET'])"
   MICROSOFT_TENANT        = 'common'
   BUDGET_EMAIL            = ''
+  CUSTOM_DOMAIN           = ''   # p. ej. www.emcacademy.pe (vacío = dirección de Azure)
+  REDIRECT_HOSTS          = ''   # p. ej. emcacademy.pe (separados por coma)
 }
 $missing = @($defaults.Keys | Where-Object { -not $s.ContainsKey($_) })
 if ($missing.Count) {
@@ -104,6 +106,9 @@ function Deploy-Infra([string]$image) {
       apiImage              = @{ value = $image }
       apiMinReplicas        = @{ value = $MinReplicas }
       budgetEmail           = @{ value = "$($s['BUDGET_EMAIL'])" }
+      customDomain          = @{ value = "$($s['CUSTOM_DOMAIN'])" }
+      redirectHosts         = @{ value = @("$($s['REDIRECT_HOSTS'])" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+      customDomainBindings  = @{ value = @(Get-CurrentBindings) }
     }
   }
   # Archivo temporal fuera del repo: los secretos no pasan por la línea de comandos.
@@ -114,6 +119,16 @@ function Deploy-Infra([string]$image) {
       --template-file (Join-Path $PSScriptRoot 'main.bicep') --parameters "@$tmp" --query properties.outputs -o json
     return ($out | ConvertFrom-Json)
   } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
+}
+
+# Dominios propios ya asociados (con su certificado): se conservan en cada despliegue.
+function Get-CurrentBindings {
+  $exists = & az resource list -g $ResourceGroup --resource-type Microsoft.App/containerApps --query "[?name=='emcacad-api'] | length(@)" -o tsv 2>$null
+  if ("$exists" -ne '1') { return @() }
+  $json = Invoke-Az containerapp show -g $ResourceGroup -n emcacad-api --query 'properties.configuration.ingress.customDomains' -o json
+  $list = "$json" | ConvertFrom-Json
+  if (-not $list) { return @() }
+  return @($list | ForEach-Object { @{ name = $_.name; certificateId = $_.certificateId; bindingType = $_.bindingType } })
 }
 
 function Get-CurrentImage {

@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { AppModule } from './app.module';
+import { canonicalHost } from './common/security/canonical-host.middleware';
 import { originCheck } from './common/security/origin-check.middleware';
 
 async function bootstrap() {
@@ -18,6 +19,8 @@ async function bootstrap() {
 
   // Railway y otros PaaS ponen un proxy delante: necesario para req.ip y cookies Secure.
   app.set('trust proxy', 1);
+  // Dirección principal: p. ej. emcacademy.pe y el host *.azurecontainerapps.io → www.emcacademy.pe.
+  app.use(canonicalHost(config.get<string>('CANONICAL_HOST'), config.get<string[]>('REDIRECT_HOSTS') ?? []));
   app.use(helmet());
   app.use(cookieParser());
   app.use(originCheck(origins));

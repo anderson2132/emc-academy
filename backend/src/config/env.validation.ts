@@ -20,6 +20,10 @@ export interface AppEnv {
   MICROSOFT_CLIENT_SECRET?: string;
   /** common = cuentas personales y de empresa/colegio. */
   MICROSOFT_TENANT: string;
+  /** Dirección principal (p. ej. www.emcacademy.pe). Vacío = sin redirección. */
+  CANONICAL_HOST?: string;
+  /** Hosts que redirigen a CANONICAL_HOST (p. ej. emcacademy.pe). */
+  REDIRECT_HOSTS: string[];
 }
 
 export function validateEnv(raw: Record<string, unknown>): AppEnv {
@@ -59,8 +63,14 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
     MICROSOFT_CLIENT_ID: str('MICROSOFT_CLIENT_ID', '') || undefined,
     MICROSOFT_CLIENT_SECRET: str('MICROSOFT_CLIENT_SECRET', '') || undefined,
     MICROSOFT_TENANT: str('MICROSOFT_TENANT', 'common'),
+    CANONICAL_HOST: str('CANONICAL_HOST', '') || undefined,
+    REDIRECT_HOSTS: str('REDIRECT_HOSTS', '')
+      .split(',')
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
   };
 
+  if (env.CANONICAL_HOST && /[/:]/.test(env.CANONICAL_HOST)) errors.push('CANONICAL_HOST debe ser solo el host (sin https:// ni /)');
   if (Number.isNaN(env.PORT)) errors.push('PORT debe ser numérico');
   if (!['lax', 'none'].includes(env.COOKIE_SAMESITE)) errors.push('COOKIE_SAMESITE debe ser lax o none');
   if (!!env.GOOGLE_CLIENT_ID !== !!env.GOOGLE_CLIENT_SECRET) errors.push('Google: definir GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET juntos');

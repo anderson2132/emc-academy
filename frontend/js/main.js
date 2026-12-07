@@ -10,7 +10,34 @@
   const esc = s => String(s).replace(/[&<>"']/g, ch =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-  const price = () => `${F.currency} ${F.price}`;
+  // ---------- Precios (PRICING en data.js) ----------
+  const money = n => `${F.currency} ${Number.isInteger(n) ? n : n.toFixed(2)}`;
+  const pricing = c => PRICING[c.slug] || { price: 0 };
+  const discountPct = p => p.discountLabel || (p.regular ? Math.round((1 - p.price / p.regular) * 100) : 0);
+  const planLabel = pl => pl.deposit
+    ? `Reserva de ${money(pl.deposit)} + ${pl.n} cuotas de ${money(pl.amount)}`
+    : `${pl.n} cuotas de ${money(pl.amount)}`;
+  // Control de datos: cada facilidad debe sumar el precio especial.
+  Object.entries(PRICING).forEach(([slug, p]) => (p.plans || []).forEach(pl => {
+    const total = (pl.deposit || 0) + pl.n * pl.amount;
+    if (total !== p.price) console.warn(`PRICING ${slug}: "${planLabel(pl)}" suma ${total}, no ${p.price}`);
+  }));
+  function cardPrice(c) {
+    const p = pricing(c);
+    if (!p.regular) return `<span class="price">${money(p.price)}<small>pago completo</small></span>`;
+    const first = (p.plans || [])[0];
+    return `<span class="price"><s class="price-regular">${money(p.regular)}</s> ${money(p.price)}
+      <small><span class="price-off">${discountPct(p)}% dscto.</span>${first ? ` · o ${planLabel(first)}` : ''}</small></span>`;
+  }
+  function enrollPrice(c) {
+    const p = pricing(c);
+    const plans = [`Pago completo: <strong>${money(p.price)}</strong>`, ...(p.plans || []).map(pl => esc(planLabel(pl)))];
+    return `
+      ${p.regular ? `<p class="price-off price-off-lg">${discountPct(p)}% de descuento</p><p class="price-regular">${money(p.regular)}</p>` : ''}
+      <p class="enroll-price">${money(p.price)}</p>
+      <p class="enroll-note">${p.regular ? `Programa completo · ahorras ${money(p.regular - p.price)}` : 'Programa completo · pago único'}</p>
+      ${p.plans ? `<div class="pay-plans"><p class="pay-plans-title">Facilidades de pago</p><ul>${plans.map(x => `<li><i class="fa-solid fa-check" aria-hidden="true"></i><span>${x}</span></li>`).join('')}</ul></div>` : ''}`;
+  }
   const findCourse = slug => COURSES.find(c => c.slug === slug);
   const waHref = text => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
   // La matrícula la hace el equipo (admin): el botón "Inscribirme" abre WhatsApp con el curso ya indicado.
@@ -40,7 +67,7 @@
             <li><i class="fa-regular fa-calendar" aria-hidden="true"></i> Inicio: ${startLabel(c.slug)}</li>
           </ul>
           <div class="course-footer">
-            <span class="price">${price()}<small>pago único</small></span>
+            ${cardPrice(c)}
             <span class="status status-soon">Inscripciones próximamente</span>
           </div>
           <div class="course-actions">
@@ -208,8 +235,7 @@
 
             <aside class="program-aside">
               <div class="enroll-card">
-                <p class="enroll-price">${price()}</p>
-                <p class="enroll-note">Pago único</p>
+                ${enrollPrice(c)}
                 <ul class="enroll-facts">
                   <li><i class="fa-regular fa-calendar" aria-hidden="true"></i><span>Inicio</span><strong>${startLabel(c.slug)}</strong></li>
                   <li><i class="fa-regular fa-clock" aria-hidden="true"></i><span>Duración</span><strong>${F.totalHours} h · ${F.weeks} semanas</strong></li>

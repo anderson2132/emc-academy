@@ -31,7 +31,7 @@ interface SeedCourse {
 
 const COURSES: SeedCourse[] = [
   {
-    slug: 'python', name: 'Python', line: 'PROGRAM',
+    slug: 'python', name: 'Programación con Python Aplicado a la Inteligencia Artificial', line: 'PROGRAM',
     summary: 'Aprende a programar desde cero con el lenguaje más usado en datos, automatización e inteligencia artificial.',
     objective: 'Que el participante escriba programas en Python para resolver problemas reales y automatizar tareas.',
     audience: 'Estudiantes, profesionales y personas que quieren iniciarse en la programación.',
@@ -80,12 +80,22 @@ const COURSES: SeedCourse[] = [
   },
 ];
 
+/** Precio que se paga (céntimos). Kids & Teens: precio especial (el regular y las cuotas se muestran en el portal). */
+const PRICE_CENTS: Record<string, number> = {
+  python: 42000,
+  'fundamento-de-ia': 65000,
+  ciberseguridad: 65000,
+  'coding-explorers': 48000,
+  'game-creators': 48000,
+  'young-developers': 50000,
+};
+
 async function seedCourses() {
   for (const c of COURSES) {
     const data = {
       name: c.name, line: c.line, level: c.level ?? null, tool: c.tool ?? null,
       summary: c.summary, objective: c.objective, audience: c.audience, requirements: c.requirements,
-      priceCents: 45000, currency: 'PEN', totalHours: 32, status: 'PUBLISHED' as const,
+      priceCents: PRICE_CENTS[c.slug] ?? 65000, currency: 'PEN', totalHours: 32, status: 'PUBLISHED' as const,
     };
     const course = await prisma.course.upsert({ where: { slug: c.slug }, create: { slug: c.slug, ...data }, update: data });
     await prisma.courseModule.deleteMany({ where: { courseId: course.id } });

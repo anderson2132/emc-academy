@@ -21,7 +21,6 @@ const CONFIG = {
 
 /* Datos comunes a todos los cursos (definidos por el negocio) */
 const COURSE_FORMAT = {
-  price: 450,
   currency: 'S/',
   totalHours: 32,
   sessions: 16,
@@ -31,6 +30,21 @@ const COURSE_FORMAT = {
   modality: 'Online en vivo (Zoom)',
   recordingsMonths: 6,
   paymentDays: 7
+};
+
+/*
+ * Precios por curso (soles). regular = precio de lista (si hay descuento); price = lo que se paga.
+ * discountLabel = % de descuento a mostrar tal cual (si no, se calcula y redondea).
+ * plans = facilidades: { n, amount } = n cuotas; { deposit, n, amount } = reserva + n cuotas.
+ * Cada facilidad debe sumar exactamente `price` (lo verifica main.js en consola).
+ */
+const PRICING = {
+  python:             { regular: 550, price: 420, discountLabel: '23.64', plans: [{ n: 2, amount: 210 }] },
+  'fundamento-de-ia': { price: 650 },
+  ciberseguridad:     { price: 650 },
+  'coding-explorers': { regular: 600, price: 480, plans: [{ n: 2, amount: 240 }, { deposit: 100, n: 2, amount: 190 }] },
+  'game-creators':    { regular: 600, price: 480, plans: [{ n: 2, amount: 240 }, { deposit: 100, n: 2, amount: 190 }] },
+  'young-developers': { regular: 650, price: 500, plans: [{ n: 2, amount: 250 }, { deposit: 100, n: 2, amount: 200 }] }
 };
 
 const AREAS = {
@@ -44,7 +58,7 @@ const AREAS = {
 const COURSES = [
   {
     slug: 'python',
-    name: 'Python',
+    name: 'Programación con Python Aplicado a la Inteligencia Artificial',
     line: 'programas',
     area: 'programacion',
     icon: 'fa-brands fa-python',
@@ -188,7 +202,7 @@ const FAQ = [
   },
   {
     q: '¿Cuánto cuesta cada curso?',
-    a: 'Cada curso cuesta S/ 450 en un solo pago.'
+    a: 'Programación con Python Aplicado a la Inteligencia Artificial cuesta S/ 420 (antes S/ 550), al contado o en 2 cuotas de S/ 210. Fundamento de IA y Ciberseguridad cuestan S/ 650 en un solo pago. Los cursos Kids & Teens tienen precio especial: Coding Explorers y Game Creators S/ 480 (antes S/ 600) y Young Developers S/ 500 (antes S/ 650), en pago completo, en 2 cuotas o con una reserva de S/ 100 más 2 cuotas.'
   },
   {
     q: '¿Cómo me inscribo?',
@@ -196,7 +210,7 @@ const FAQ = [
   },
   {
     q: '¿Cómo y cuándo pago?',
-    a: 'Una vez confirmada tu matrícula, envía tu comprobante (Yape, Plin o transferencia) por WhatsApp. Tienes hasta 7 días desde el inicio del curso para completar el pago.'
+    a: 'Una vez confirmada tu matrícula, envía tu comprobante (Yape, Plin o transferencia) por WhatsApp. En pago completo tienes hasta 7 días desde el inicio del curso. Si eliges cuotas o reserva, nuestro equipo te indica las fechas de cada pago.'
   },
   {
     q: '¿Y si no puedo asistir a una clase?',

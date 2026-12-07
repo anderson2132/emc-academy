@@ -283,6 +283,16 @@ h1, h2, h3, h4 {
 }
 .price { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; }
 .price small { display: block; font-family: var(--font); font-size: .72rem; font-weight: 500; color: var(--text-faint); }
+.price-regular { color: var(--text-faint); font-weight: 500; text-decoration: line-through; font-size: .85em; }
+.price-off { color: var(--success); font-weight: 700; letter-spacing: .02em; }
+.price-off-lg { font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: .35rem; }
+.enroll-card .price-regular { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: .35rem; }
+.pay-plans { border-top: 1px solid var(--border); padding-top: 1rem; margin: 0 0 1.25rem; }
+.pay-plans-title { font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint); margin-bottom: .6rem; }
+.pay-plans ul { display: flex; flex-direction: column; gap: .45rem; }
+.pay-plans li { display: flex; gap: .55rem; align-items: baseline; font-size: .92rem; color: var(--text-dim); }
+.pay-plans li i { color: var(--success); font-size: .8rem; }
+.pay-plans strong { color: var(--text); }
 .status { font-size: .72rem; font-weight: 600; padding: .25rem .6rem; border-radius: 999px; }
 .status-soon { background: rgba(251, 191, 36, .1); color: var(--warning); border: 1px solid rgba(251, 191, 36, .25); }
 .status-open { background: rgba(52, 211, 153, .1); color: var(--success); border: 1px solid rgba(52, 211, 153, .25); }

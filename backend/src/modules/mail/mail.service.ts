@@ -19,12 +19,19 @@ export class MailService {
   private readonly logger = new Logger('Mail');
   private readonly client: EmailClient | null;
   private readonly from: string | undefined;
+  private readonly frontendUrl: string;
 
   constructor(config: ConfigService) {
+    this.frontendUrl = (config.get<string>('FRONTEND_URL') ?? 'http://localhost:8080').replace(/\/$/, '');
     const conn = config.get<string>('ACS_CONNECTION_STRING');
     this.from = config.get<string>('MAIL_FROM');
     this.client = conn && this.from ? new EmailClient(conn) : null;
     this.logger.log(this.client ? `Correos reales desde ${this.from}` : 'Correos simulados (consola)');
+  }
+
+  /** Enlace absoluto al sitio (p. ej. link('/campus/login') → https://www.emcacademy.pe/campus/login). */
+  link(path: string): string {
+    return `${this.frontendUrl}${path.startsWith('/') ? path : `/${path}`}`;
   }
 
   /** true si los correos salen de verdad (lo usa la API para no mostrar avisos de desarrollo). */

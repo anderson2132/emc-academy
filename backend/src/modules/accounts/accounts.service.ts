@@ -48,13 +48,33 @@ export class AccountsService {
       throw new BadRequestException('Fecha de nacimiento inválida');
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       if (dto.phone) await tx.user.update({ where: { id: user.id }, data: { phone: dto.phone } });
       await this.upsertProfile(tx, user, dto);
       const request = await tx.accountRequest.create({ data: { userId: user.id, requestedRole: dto.role } });
       await this.audit.log({ actorId: user.id, action: 'account_request.create', entity: 'account_request', entityId: request.id, after: { role: dto.role } }, tx);
       return request;
     });
+
+    // Bienvenida: la cuenta existe y queda a la espera de la aprobación de un administrador.
+    await this.mail.notify(
+      [user.email],
+      'Bienvenido a EMC Academy',
+      `Hola ${user.fullName},
+
+` +
+        `¡Gracias por registrarte en EMC Academy! Recibimos tu solicitud de acceso como ${ROLE_LABEL[dto.role]}.
+
+` +
+        `Un administrador la revisará y te avisaremos por este mismo correo cuando sea aprobada. Mientras tanto, puedes ver el estado de tu solicitud en el Campus Virtual:
+
+` +
+        `${this.mail.link('/campus/login')}
+
+` +
+        `Si no creaste esta cuenta, ignora este mensaje.`,
+    );
+    return created;
   }
 
   myRequests(userId: string) {
@@ -107,13 +127,23 @@ export class AccountsService {
       return updated;
     });
 
-    if (request.user.email) {
-      await this.mail.send({
-        to: request.user.email,
-        subject: 'Tu cuenta de EMC Academy fue aprobada',
-        text: `Hola ${request.user.fullName}, tu cuenta fue aprobada con el rol de ${ROLE_LABEL[granted]}. Ya puedes ingresar al Campus Virtual.`,
-      });
-    }
+    await this.mail.notify(
+      [request.user.email],
+      'Tu acceso a EMC Academy fue aprobado',
+      `Hola ${request.user.fullName},
+
+` +
+        `¡Buenas noticias! Un administrador aprobó tu acceso al Campus Virtual de EMC Academy con el rol de ${ROLE_LABEL[granted]}.
+
+` +
+        `Ya puedes ingresar con la misma forma que usaste al registrarte (correo y contraseña, Google o Microsoft):
+
+` +
+        `${this.mail.link('/campus/login')}
+
+` +
+        `Te damos la bienvenida.`,
+    );
     return result;
   }
 

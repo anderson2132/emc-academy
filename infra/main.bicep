@@ -224,11 +224,17 @@ resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2
 var databaseUrl = 'postgresql://${postgresAdminLogin}:${postgresAdminPassword}@${pg.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
 
 // ---------- API + campus ----------
-resource env 'Microsoft.App/managedEnvironments@2024-03-01' = {
+// Modo WorkloadProfiles (perfil Consumption: pago por uso y escala a cero). El modo "Express",
+// que Azure aplica por defecto, NO admite dominios propios. El modo no se puede cambiar después.
+resource env 'Microsoft.App/managedEnvironments@2026-07-01' = {
   name: '${prefix}-env'
   location: location
   tags: tags
   properties: {
+    environmentMode: 'WorkloadProfiles'
+    workloadProfiles: [
+      { name: 'Consumption', workloadProfileType: 'Consumption' }
+    ]
     appLogsConfiguration: {
       destination: 'log-analytics'
       logAnalyticsConfiguration: {
@@ -276,6 +282,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
   dependsOn: [apiBlobAccess, pgDb, pgAllowAzure]
   properties: {
     managedEnvironmentId: env.id
+    workloadProfileName: 'Consumption'
     configuration: {
       activeRevisionsMode: 'Single'
       ingress: {

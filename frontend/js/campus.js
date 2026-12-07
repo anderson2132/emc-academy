@@ -1956,7 +1956,8 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           const [label, type] = STATUS_LABEL[u.status] || [u.status, 'info'];
           const action = u.status === 'ACTIVE'
             ? `<button class="btn btn-ghost btn-xs" data-suspend="${u.id}">Suspender</button>`
-            : u.status === 'SUSPENDED' ? `<button class="btn btn-ghost btn-xs" data-reactivate="${u.id}">Reactivar</button>` : '';
+            : u.status === 'SUSPENDED' ? `<button class="btn btn-ghost btn-xs" data-reactivate="${u.id}">Reactivar</button>`
+            : u.status === 'PENDING_VERIFICATION' ? `<button class="btn btn-ghost btn-xs text-danger" data-del-unverified="${u.id}" data-email="${esc(u.email || '')}">Eliminar</button>` : '';
           const has = new Set(u.roles.map(r => r.role));
           const addable = Object.keys(ROLE_LABEL).filter(r => !has.has(r));
           return `<tr><td>${esc(u.fullName)}</td><td>${esc(u.email || u.username)}</td>
@@ -1995,6 +1996,18 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
       };
       box.querySelectorAll('[data-suspend]').forEach(b => b.addEventListener('click', () => act(b.dataset.suspend, 'suspend')));
       box.querySelectorAll('[data-reactivate]').forEach(b => b.addEventListener('click', () => act(b.dataset.reactivate, 'reactivate')));
+      // Solo cuentas con el correo sin verificar: se borran definitivamente (el correo queda libre).
+      box.querySelectorAll('[data-del-unverified]').forEach(b => b.addEventListener('click', async () => {
+        const email = b.dataset.email;
+        if (!confirm(`¿Eliminar definitivamente la cuenta ${email}?\n\nNunca verificó su correo. Esta acción no se puede deshacer; la persona podrá registrarse de nuevo.`)) return;
+        const reason = prompt('Motivo de la eliminación:');
+        if (!reason || reason.trim().length < 3) return;
+        try {
+          await api(`/admin/users/${b.dataset.delUnverified}/delete-unverified`, { method: 'POST', body: { reason: reason.trim() } });
+          loadUsers($('#users-q').value);
+          consoleRefresh();
+        } catch (err) { alert(err.message); }
+      }));
     } catch (err) {
       box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`;
     }

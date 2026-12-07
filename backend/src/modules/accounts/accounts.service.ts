@@ -205,6 +205,39 @@ export class AccountsService {
     return { ok: true };
   }
 
+  /**
+   * Elimina DEFINITIVAMENTE una cuenta que nunca verificó su correo (registro abandonado o
+   * con correo equivocado). No tiene matrículas ni pagos; sus tokens, sesiones y solicitudes
+   * se borran en cascada. El correo queda libre para registrarse otra vez.
+   */
+  async deleteUnverified(admin: AuthUser, userId: string, reason: string, ip?: string) {
+    if (userId === admin.id) throw new BadRequestException('No puedes eliminar tu propia cuenta.');
+    const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
+    if (!user) throw new NotFoundException();
+    if (user.emailVerifiedAt || user.status !== 'PENDING_VERIFICATION') {
+      throw new BadRequestException({ code: 'NOT_UNVERIFIED', message: 'Solo se pueden eliminar cuentas con el correo sin verificar.' });
+    }
+
+    try {
+      await this.prisma.user.delete({ where: { id: userId } });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2003') {
+        throw new ConflictException({ code: 'HAS_RELATED_DATA', message: 'La cuenta tiene datos asociados (por ejemplo, un vínculo de apoderado). Suspéndela en lugar de eliminarla.' });
+      }
+      throw err;
+    }
+    await this.audit.log({
+      actorId: admin.id,
+      action: 'user.delete_unverified',
+      entity: 'user',
+      entityId: userId,
+      before: { email: user.email, fullName: user.fullName, createdAt: user.createdAt.toISOString() },
+      after: { reason },
+      ip,
+    });
+    return { ok: true };
+  }
+
   // ───────────── Internos ─────────────
 
   private async loadForRoleChange(userId: string) {

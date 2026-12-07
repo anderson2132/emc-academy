@@ -179,7 +179,8 @@ if ($Only -in 'all', 'api') {
 
 # ---------- Correo: registros DNS pendientes ----------
 if ($s['EMAIL_DOMAIN'] -and "$($s['EMAIL_DOMAIN_LINKED'])" -ne 'true') {
-  $d = Invoke-Az resource show -g $ResourceGroup --resource-type Microsoft.Communication/emailServices/domains -n "emcacad-email/$($s['EMAIL_DOMAIN'])" --api-version 2023-04-01 --query properties -o json | ConvertFrom-Json
+  $url = "https://management.azure.com/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroup/providers/Microsoft.Communication/emailServices/emcacad-email/domains/$($s['EMAIL_DOMAIN'])?api-version=2023-04-01"
+  $d = Invoke-Az rest --method get --url $url --query properties -o json | ConvertFrom-Json
   Write-Host ''
   Write-Host "Correo: agrega en GoDaddy estos registros para $($s['EMAIL_DOMAIN']) (luego EMAIL_DOMAIN_LINKED=true):" -ForegroundColor Yellow
   foreach ($k in 'Domain', 'SPF', 'DKIM', 'DKIM2') {

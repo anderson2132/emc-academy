@@ -1,3 +1,8 @@
+// En local los correos no salen: el enlace se ve en la consola de la API.
+const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
+  ? '<br><small>Entorno de desarrollo: el enlace aparece en la consola de la API.</small>'
+  : '<br><small>Revisa también la carpeta de spam o promociones.</small>';
+
 /* =========================================================
    EMC Academy — Campus Virtual (login, verificación, panel)
    Los permisos los decide la API; aquí solo se muestra lo que devuelve.
@@ -142,7 +147,7 @@
           body: { fullName: f.fullName.value.trim(), email: f.email.value.trim(), password: f.password.value }
         });
         f.reset();
-        showMsg(msg, 'success', `${esc(r.message)}<br><small>Entorno de desarrollo: el enlace aparece en la consola de la API.</small>`);
+        showMsg(msg, 'success', `${esc(r.message)}${DEV_MAIL_HINT}`);
       } catch (err) {
         showMsg(msg, 'danger', esc(err.message));
       } finally {
@@ -156,7 +161,7 @@
       if (!email) return;
       try {
         const r = await api('/auth/forgot-password', { method: 'POST', body: { email: email.trim() } });
-        showMsg(msg, 'info', `${esc(r.message)}<br><small>Entorno de desarrollo: el enlace aparece en la consola de la API.</small>`);
+        showMsg(msg, 'info', `${esc(r.message)}${DEV_MAIL_HINT}`);
       } catch (err) {
         showMsg(msg, 'danger', esc(err.message));
       }

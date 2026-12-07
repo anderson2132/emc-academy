@@ -42,7 +42,7 @@ $target = "postgresql://${admin}:$($az['POSTGRES_ADMIN_PASSWORD'])@${hostName}:5
 $ip = (Invoke-RestMethod 'https://api.ipify.org' -UseBasicParsing).Trim()
 $dump = Join-Path $env:TEMP "emc-neon-$(Get-Date -Format yyyyMMdd-HHmmss).dump"
 Write-Host "Abriendo firewall de $server para $ip..." -ForegroundColor Cyan
-Invoke-Az postgres flexible-server firewall-rule create -g $ResourceGroup -n $server --rule-name migracion --start-ip-address $ip --end-ip-address $ip -o none
+Invoke-Az postgres flexible-server firewall-rule create -g $ResourceGroup --server-name $server --name migracion --start-ip-address $ip --end-ip-address $ip -o none
 try {
   Write-Host 'Volcando Neon...' -ForegroundColor Cyan
   & "$PgBin\pg_dump.exe" $source -Fc --no-owner --no-privileges -f $dump
@@ -66,6 +66,6 @@ try {
   if ($diff) { Write-Host "$diff tablas con diferencias" -ForegroundColor Red } else { Write-Host "OK: $($rows.Count) tablas idénticas" -ForegroundColor Green }
 } finally {
   Write-Host 'Cerrando firewall y borrando el volcado...' -ForegroundColor Cyan
-  & az postgres flexible-server firewall-rule delete -g $ResourceGroup -n $server --rule-name migracion --yes -o none
+  & az postgres flexible-server firewall-rule delete -g $ResourceGroup --server-name $server --name migracion --yes -o none
   Remove-Item $dump -ErrorAction SilentlyContinue
 }

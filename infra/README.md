@@ -50,14 +50,14 @@ Con PostgreSQL 17/18 cliente (`pg_dump`/`pg_restore`) instalado:
 ```powershell
 # 1. Abrir el firewall a tu IP (temporal)
 $ip = (Invoke-RestMethod https://api.ipify.org)
-az postgres flexible-server firewall-rule create -g rg-emc-academy -n <postgresName> --rule-name migracion --start-ip-address $ip --end-ip-address $ip
+az postgres flexible-server firewall-rule create -g rg-emc-academy --server-name <postgresName> --name migracion --start-ip-address $ip --end-ip-address $ip
 
 # 2. Volcar Neon (conexión DIRECTA, no la pooled) y restaurar en Azure
 pg_dump "<DATABASE_URL_UNPOOLED de Neon>" -Fc --no-owner --no-privileges -f emc.dump
 pg_restore --no-owner --no-privileges --clean --if-exists -d "postgresql://emcadmin:<clave>@<postgresHost>:5432/emcacademy?sslmode=require" emc.dump
 
 # 3. Cerrar el firewall
-az postgres flexible-server firewall-rule delete -g rg-emc-academy -n <postgresName> --rule-name migracion --yes
+az postgres flexible-server firewall-rule delete -g rg-emc-academy --server-name <postgresName> --name migracion --yes
 ```
 
 Verificar: 27 tablas, 6 cursos, usuarios y `_prisma_migrations` iguales que en Neon.

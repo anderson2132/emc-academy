@@ -7,6 +7,7 @@
 | Base de datos | PostgreSQL Flexible **B1ms** | BD `emcacademy`, TLS obligatorio, solo acceso desde Azure (+ tu IP durante la migración) |
 | Grabaciones y materiales | Storage Account (Blob, LRS, privado) | Contenedores `grabaciones` y `materiales`; grabaciones a Cool a los 60 días; acceso solo con SAS corto firmado por la API; tope de 5 GB nuevos/mes (lo controla la API) |
 | Alerta de costo | Budget del grupo de recursos | US$ 15/mes, avisos al 50 % y 90 % y al 100 % previsto; correo en `BUDGET_EMAIL` de `.env.azure` |
+| Correo | Azure Communication Services Email (`emcacad-email` + `emcacad-acs`) | Remitente `notificaciones@emcacademy.pe` («EMC Academy»). Registros en GoDaddy: TXT `@` de verificación y SPF, CNAME `selector1/2-azurecomm-prod-net._domainkey`. `EMAIL_DOMAIN_LINKED=true` en `.env.azure` tras verificar. ~US$ 0.25 por 1 000 correos |
 | Logs | Log Analytics | Tope de 1 GB/día |
 | Dashboard de costos | Portal de Azure → *Dashboards* → **EMC Academy · Costos** ([dashboard.bicep](dashboard.bicep)) | Acumulado del mes vs. presupuesto y previsión, costo diario por servicio y por recurso, reparto del mes. Datos en vivo de Cost Management (8–24 h de retraso). `deploy.ps1 -Only dashboard` |
 

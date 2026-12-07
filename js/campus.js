@@ -1954,10 +1954,10 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
         <thead><tr><th>Nombre</th><th>Correo</th><th>Roles</th><th>Estado</th><th></th></tr></thead>
         <tbody>${list.map(u => {
           const [label, type] = STATUS_LABEL[u.status] || [u.status, 'info'];
-          const action = u.status === 'ACTIVE'
-            ? `<button class="btn btn-ghost btn-xs" data-suspend="${u.id}">Suspender</button>`
-            : u.status === 'SUSPENDED' ? `<button class="btn btn-ghost btn-xs" data-reactivate="${u.id}">Reactivar</button>`
-            : u.status === 'PENDING_VERIFICATION' ? `<button class="btn btn-ghost btn-xs text-danger" data-del-unverified="${u.id}" data-email="${esc(u.email || '')}">Eliminar</button>` : '';
+          const action = (u.status === 'SUSPENDED'
+            ? `<button class="btn btn-ghost btn-xs" data-reactivate="${u.id}">Reactivar</button>`
+            : `<button class="btn btn-ghost btn-xs" data-suspend="${u.id}">Suspender</button>`)
+            + ` <button class="btn btn-ghost btn-xs text-danger" data-del-user="${u.id}" data-email="${esc(u.email || u.username || u.fullName)}" data-unverified="${u.status === 'PENDING_VERIFICATION' ? '1' : ''}">Eliminar</button>`;
           const has = new Set(u.roles.map(r => r.role));
           const addable = Object.keys(ROLE_LABEL).filter(r => !has.has(r));
           return `<tr><td>${esc(u.fullName)}</td><td>${esc(u.email || u.username)}</td>
@@ -1965,7 +1965,8 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
               ${u.status === 'ACTIVE' && addable.length ? `<select class="input-sm role-add" data-add-role="${u.id}" aria-label="Agregar rol"><option value="">+ Rol</option>${addable.map(r => `<option value="${r}">${ROLE_LABEL[r]}</option>`).join('')}</select>` : ''}</span></td>
             <td><span class="status-pill st-${type}">${label}</span></td><td class="actions">${action}</td></tr>`;
         }).join('')}</tbody></table></div>
-        <p class="muted small">Con <strong>+ Rol</strong> das un rol (incluido Administrador); con ✕ lo quitas. Siempre queda al menos un rol y al menos un administrador activo.</p>`;
+        <p class="muted small">Con <strong>+ Rol</strong> das un rol (incluido Administrador); con ✕ lo quitas. Siempre queda al menos un rol y al menos un administrador activo.
+        <strong>Suspender</strong> bloquea el acceso y se puede revertir; <strong>Eliminar</strong> es definitivo (las cuentas con historial lo conservan).</p>`;
 
       const changeRole = async (userId, role, add) => {
         const label = ROLE_LABEL[role];
@@ -1996,14 +1997,22 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
       };
       box.querySelectorAll('[data-suspend]').forEach(b => b.addEventListener('click', () => act(b.dataset.suspend, 'suspend')));
       box.querySelectorAll('[data-reactivate]').forEach(b => b.addEventListener('click', () => act(b.dataset.reactivate, 'reactivate')));
-      // Solo cuentas con el correo sin verificar: se borran definitivamente (el correo queda libre).
-      box.querySelectorAll('[data-del-unverified]').forEach(b => b.addEventListener('click', async () => {
-        const email = b.dataset.email;
-        if (!confirm(`¿Eliminar definitivamente la cuenta ${email}?\n\nNunca verificó su correo. Esta acción no se puede deshacer; la persona podrá registrarse de nuevo.`)) return;
+      // Eliminar (solo administradores). Sin verificar: se borra del todo. Usada: se quita el acceso
+      // y los datos de ingreso, pero se conserva el historial (matrículas, pagos, asistencia).
+      box.querySelectorAll('[data-del-user]').forEach(b => b.addEventListener('click', async () => {
+        const who = b.dataset.email;
+        const detail = b.dataset.unverified
+          ? 'Nunca verificó su correo: se borrará por completo.'
+          : 'Perderá el acceso de inmediato. Se borran su correo, contraseña y accesos con Google/Microsoft; se conservan su nombre y su historial (matrículas, pagos, asistencia).';
+        if (!confirm(`¿Eliminar la cuenta ${who}?
+
+${detail}
+
+No se puede deshacer. El correo quedará libre para registrarse otra vez.`)) return;
         const reason = prompt('Motivo de la eliminación:');
         if (!reason || reason.trim().length < 3) return;
         try {
-          await api(`/admin/users/${b.dataset.delUnverified}/delete-unverified`, { method: 'POST', body: { reason: reason.trim() } });
+          await api(`/admin/users/${b.dataset.delUser}/delete`, { method: 'POST', body: { reason: reason.trim() } });
           loadUsers($('#users-q').value);
           consoleRefresh();
         } catch (err) { alert(err.message); }

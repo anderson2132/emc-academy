@@ -14,7 +14,9 @@ param(
   [string]$Database = 'emcacademy',
   [string]$PgBin = 'C:\Program Files\PostgreSQL\18\bin'
 )
-$ErrorActionPreference = 'Stop'
+# 'Continue': en PS 5.1 el stderr de pg_dump/pg_restore/az (avisos) no debe detener el script;
+# los fallos reales se detectan con $LASTEXITCODE y throw.
+$ErrorActionPreference = 'Continue'
 $root = Split-Path $PSScriptRoot -Parent
 
 function Read-EnvFile([string]$path) {
@@ -43,11 +45,8 @@ $target = "postgresql://${admin}:$($az['POSTGRES_ADMIN_PASSWORD'])@${hostName}:5
 # (sigue cifrado; aceptable para esta copia puntual).
 $sep = if ($source.Contains('?')) { '&' } else { '?' }
 $verified = "$source${sep}sslrootcert=system"
-$ErrorActionPreference = 'Continue'   # PS 5.1: con 'Stop', el stderr de un exe detiene el script
 & "$PgBin\psql.exe" $verified -At -c 'select 1' 2>&1 | Out-Null
-$ok = ($LASTEXITCODE -eq 0)
-$ErrorActionPreference = 'Stop'
-if ($ok) { $source = $verified; Write-Host 'Neon: TLS verificado (certificados del sistema).' -ForegroundColor Cyan }
+if ($LASTEXITCODE -eq 0) { $source = $verified; Write-Host 'Neon: TLS verificado (certificados del sistema).' -ForegroundColor Cyan }
 else {
   $source = $source -replace 'sslmode=verify-full', 'sslmode=require'
   & "$PgBin\psql.exe" $source -At -c 'select 1' | Out-Null

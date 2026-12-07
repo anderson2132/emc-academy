@@ -24,6 +24,7 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
+    "@azure/communication-email": "1.1.0",
     "@neon/config": "^1.14.6",
     "@neon/env": "^2.1.9",
     "@nestjs/common": "^12.6.0",

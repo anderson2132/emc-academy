@@ -1,4 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { EmailClient } from '@azure/communication-email';
+import { renderEmailHtml } from './mail.template';
 
 export interface MailMessage {
   to: string;
@@ -7,15 +10,46 @@ export interface MailMessage {
 }
 
 /**
- * Envío de correos. Por ahora (desarrollo) solo los escribe en la consola.
- * Pendiente: integrar Brevo (ADR-008) cuando se confirme el dominio.
+ * Envío de correos con Azure Communication Services (remitente MAIL_FROM, p. ej.
+ * notificaciones@emcacademy.pe). Sin ACS_CONNECTION_STRING o MAIL_FROM (desarrollo local)
+ * los correos solo se escriben en la consola.
  */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger('Mail');
+  private readonly client: EmailClient | null;
+  private readonly from: string | undefined;
+
+  constructor(config: ConfigService) {
+    const conn = config.get<string>('ACS_CONNECTION_STRING');
+    this.from = config.get<string>('MAIL_FROM');
+    this.client = conn && this.from ? new EmailClient(conn) : null;
+    this.logger.log(this.client ? `Correos reales desde ${this.from}` : 'Correos simulados (consola)');
+  }
+
+  /** true si los correos salen de verdad (lo usa la API para no mostrar avisos de desarrollo). */
+  get delivers(): boolean {
+    return this.client !== null;
+  }
 
   async send(msg: MailMessage): Promise<void> {
-    this.logger.log(`\n──── CORREO (simulado) ────\nPara: ${msg.to}\nAsunto: ${msg.subject}\n\n${msg.text}\n───────────────────────────`);
+    if (!this.client || !this.from) {
+      this.logger.log(`\n──── CORREO (simulado) ────\nPara: ${msg.to}\nAsunto: ${msg.subject}\n\n${msg.text}\n───────────────────────────`);
+      return;
+    }
+    // Se inicia el envío sin esperar la entrega completa (puede tardar segundos): la respuesta
+    // al usuario no se retrasa. Un fallo se registra y NO interrumpe la operación que lo originó
+    // (p. ej. el registro): el usuario puede pedir que se reenvíe el enlace.
+    try {
+      const poller = await this.client.beginSend({
+        senderAddress: this.from,
+        recipients: { to: [{ address: msg.to }] },
+        content: { subject: msg.subject, plainText: msg.text, html: renderEmailHtml(msg.subject, msg.text) },
+      });
+      this.logger.log(`Correo "${msg.subject}" a ${msg.to}: ${poller.getOperationState().status ?? 'enviado'}`);
+    } catch (err) {
+      this.logger.error(`No se pudo enviar "${msg.subject}" a ${msg.to}: ${String(err)}`);
+    }
   }
 
   /**

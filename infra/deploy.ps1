@@ -61,6 +61,9 @@ $defaults = [ordered]@{
   BUDGET_EMAIL            = ''
   CUSTOM_DOMAIN           = ''   # p. ej. www.emcacademy.pe (vacío = dirección de Azure)
   REDIRECT_HOSTS          = ''   # p. ej. emcacademy.pe (separados por coma)
+  EMAIL_DOMAIN            = ''   # p. ej. emcacademy.pe (correo con Azure Communication Services)
+  EMAIL_SENDER            = 'notificaciones'
+  EMAIL_DOMAIN_LINKED     = 'false'  # true cuando Azure muestre el dominio verificado
 }
 $missing = @($defaults.Keys | Where-Object { -not $s.ContainsKey($_) })
 if ($missing.Count) {
@@ -110,6 +113,9 @@ function Deploy-Infra([string]$image) {
       customDomain          = @{ value = "$($s['CUSTOM_DOMAIN'])" }
       redirectHosts         = @{ value = @("$($s['REDIRECT_HOSTS'])" -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
       customDomainBindings  = @{ value = @(Get-CurrentBindings) }
+      emailDomain           = @{ value = "$($s['EMAIL_DOMAIN'])" }
+      emailSender           = @{ value = "$($s['EMAIL_SENDER'])" }
+      emailDomainLinked     = @{ value = ("$($s['EMAIL_DOMAIN_LINKED'])" -eq 'true') }
     }
   }
   # Archivo temporal fuera del repo: los secretos no pasan por la línea de comandos.
@@ -169,6 +175,18 @@ if ($Only -in 'all', 'api') {
   }
   Write-Host "Desplegando $image..." -ForegroundColor Cyan
   $out = Deploy-Infra $image
+}
+
+# ---------- Correo: registros DNS pendientes ----------
+if ($s['EMAIL_DOMAIN'] -and "$($s['EMAIL_DOMAIN_LINKED'])" -ne 'true') {
+  $d = Invoke-Az resource show -g $ResourceGroup --resource-type Microsoft.Communication/emailServices/domains -n "emcacad-email/$($s['EMAIL_DOMAIN'])" --api-version 2023-04-01 --query properties -o json | ConvertFrom-Json
+  Write-Host ''
+  Write-Host "Correo: agrega en GoDaddy estos registros para $($s['EMAIL_DOMAIN']) (luego EMAIL_DOMAIN_LINKED=true):" -ForegroundColor Yellow
+  foreach ($k in 'Domain', 'SPF', 'DKIM', 'DKIM2') {
+    $r = $d.verificationRecords.$k
+    $st = $d.verificationStates.$k.status
+    if ($r) { Write-Host ("  {0,-6} {1,-5} {2,-40} {3}   [{4}]" -f $k, $r.type, $r.name, $r.value, $st) }
+  }
 }
 
 # ---------- 5. Dashboard de costos (portal de Azure) ----------

@@ -24,6 +24,10 @@ export interface AppEnv {
   CANONICAL_HOST?: string;
   /** Hosts que redirigen a CANONICAL_HOST (p. ej. emcacademy.pe). */
   REDIRECT_HOSTS: string[];
+  /** Azure Communication Services (correo). Sin esto, los correos se simulan en la consola. */
+  ACS_CONNECTION_STRING?: string;
+  /** Remitente verificado, p. ej. notificaciones@emcacademy.pe. */
+  MAIL_FROM?: string;
 }
 
 export function validateEnv(raw: Record<string, unknown>): AppEnv {
@@ -68,9 +72,12 @@ export function validateEnv(raw: Record<string, unknown>): AppEnv {
       .split(',')
       .map((h) => h.trim().toLowerCase())
       .filter(Boolean),
+    ACS_CONNECTION_STRING: str('ACS_CONNECTION_STRING', '') || undefined,
+    MAIL_FROM: str('MAIL_FROM', '') || undefined,
   };
 
   if (env.CANONICAL_HOST && /[/:]/.test(env.CANONICAL_HOST)) errors.push('CANONICAL_HOST debe ser solo el host (sin https:// ni /)');
+  if (env.MAIL_FROM && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(env.MAIL_FROM)) errors.push('MAIL_FROM debe ser un correo');
   if (Number.isNaN(env.PORT)) errors.push('PORT debe ser numérico');
   if (!['lax', 'none'].includes(env.COOKIE_SAMESITE)) errors.push('COOKIE_SAMESITE debe ser lax o none');
   if (!!env.GOOGLE_CLIENT_ID !== !!env.GOOGLE_CLIENT_SECRET) errors.push('Google: definir GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET juntos');

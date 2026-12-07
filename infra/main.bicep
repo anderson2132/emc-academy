@@ -66,6 +66,15 @@ param redirectHosts array = []
 @description('Dominios ya asociados a la Container App con su certificado ({name, certificateId, bindingType}). deploy.ps1 los conserva.')
 param customDomainBindings array = []
 
+@description('Dominio desde el que se envían los correos (Azure Communication Services). Vacío = sin correo real.')
+param emailDomain string = ''
+
+@description('Usuario remitente: <emailSender>@<emailDomain>.')
+param emailSender string = 'notificaciones'
+
+@description('true cuando el dominio de correo ya está VERIFICADO en Azure (registros DNS en GoDaddy). Antes no se puede vincular.')
+param emailDomainLinked bool = false
+
 @description('Tope de archivos nuevos por mes (GB). Lo hace cumplir la API al subir.')
 param storageMonthlyQuotaGb int = 5
 
@@ -190,6 +199,52 @@ resource apiBlobAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   }
 }
 
+// ---------- Correo (Azure Communication Services Email) ----------
+// 1.ª vez: se crea el dominio y se publican en GoDaddy los registros que Azure indica
+// (verificación, SPF, DKIM y DKIM2). Cuando estén verificados, emailDomainLinked=true
+// vincula el dominio y la API empieza a enviar desde <emailSender>@<emailDomain>.
+var useEmail = !empty(emailDomain)
+
+resource emailService 'Microsoft.Communication/emailServices@2023-04-01' = if (useEmail) {
+  name: '${prefix}-email'
+  location: 'global'
+  tags: tags
+  properties: { dataLocation: 'United States' }
+}
+
+resource emailDomainRes 'Microsoft.Communication/emailServices/domains@2023-04-01' = if (useEmail) {
+  parent: emailService
+  name: useEmail ? emailDomain : 'none'
+  location: 'global'
+  tags: tags
+  properties: {
+    domainManagement: 'CustomerManaged'
+    userEngagementTracking: 'Disabled'
+  }
+}
+
+resource emailSenderRes 'Microsoft.Communication/emailServices/domains/senderUsernames@2023-04-01' = if (useEmail) {
+  parent: emailDomainRes
+  name: emailSender
+  properties: {
+    username: emailSender
+    displayName: 'EMC Academy'
+  }
+}
+
+resource acs 'Microsoft.Communication/communicationServices@2023-04-01' = if (useEmail) {
+  name: '${prefix}-acs'
+  location: 'global'
+  tags: tags
+  properties: {
+    dataLocation: 'United States'
+    linkedDomains: emailDomainLinked ? [ emailDomainRes.id ] : []
+  }
+}
+
+var mailEnabled = useEmail && emailDomainLinked
+var mailFrom = mailEnabled ? '${emailSender}@${emailDomain}' : ''
+
 // ---------- Base de datos ----------
 resource pg 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   name: pgName
@@ -295,7 +350,9 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       secrets: concat([
         { name: 'database-url', value: databaseUrl }
         { name: 'jwt-access-secret', value: jwtAccessSecret }
-      ], oidcSecrets)
+      ], oidcSecrets, mailEnabled ? [
+        { name: 'acs-connection', value: acs!.listKeys().primaryConnectionString }
+      ] : [])
     }
     template: {
       containers: [
@@ -313,12 +370,13 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'API_PUBLIC_URL', value: publicOrigin }
             { name: 'CANONICAL_HOST', value: customDomain }
             { name: 'REDIRECT_HOSTS', value: join(allRedirectHosts, ',') }
+            { name: 'MAIL_FROM', value: mailFrom }
             { name: 'COOKIE_SAMESITE', value: 'lax' }
             { name: 'MICROSOFT_TENANT', value: microsoftTenant }
             { name: 'AZURE_STORAGE_ACCOUNT', value: storage.name }
             { name: 'AZURE_CLIENT_ID', value: apiIdentity.properties.clientId }
             { name: 'STORAGE_MONTHLY_QUOTA_GB', value: string(storageMonthlyQuotaGb) }
-          ], oidcEnv)
+          ], oidcEnv, mailEnabled ? [ { name: 'ACS_CONNECTION_STRING', secretRef: 'acs-connection' } ] : [])
           probes: usePlaceholder ? [] : [
             {
               type: 'Liveness'
@@ -364,6 +422,7 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = if (!empty(budgetEm
 }
 
 output storageAccountName string = storage.name
+output emailFrom string = mailFrom
 output apiUrl string = publicOrigin
 output defaultUrl string = apiOrigin
 output apiName string = api.name

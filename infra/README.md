@@ -8,6 +8,7 @@
 | Grabaciones y materiales | Storage Account (Blob, LRS, privado) | Contenedores `grabaciones` y `materiales`; grabaciones a Cool a los 60 días; acceso solo con SAS corto firmado por la API; tope de 5 GB nuevos/mes (lo controla la API) |
 | Alerta de costo | Budget del grupo de recursos | US$ 15/mes, avisos al 50 % y 90 % y al 100 % previsto; correo en `BUDGET_EMAIL` de `.env.azure` |
 | Logs | Log Analytics | Tope de 1 GB/día |
+| Dashboard de costos | Portal de Azure → *Dashboards* → **EMC Academy · Costos** ([dashboard.bicep](dashboard.bicep)) | Acumulado del mes vs. presupuesto y previsión, costo diario por servicio y por recurso, reparto del mes. Datos en vivo de Cost Management (8–24 h de retraso). `deploy.ps1 -Only dashboard` |
 
 Todo se define en [`main.bicep`](main.bicep) y se despliega con [`deploy.ps1`](deploy.ps1).
 Los secretos, la cuenta esperada (`AZURE_EXPECTED_USER`) y la suscripción (`AZURE_SUBSCRIPTION_ID`) viven en

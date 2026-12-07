@@ -5,12 +5,13 @@
     powershell -ExecutionPolicy Bypass -File infra\deploy.ps1             # infraestructura + API (portal y campus incluidos)
     powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only infra # solo infraestructura
     powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only api   # solo nueva imagen de la API (ya construida por GitHub Actions)
+    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only dashboard  # solo el dashboard de costos del portal
 
   Secretos: infra\.env.azure (ignorado por git). Si no existe se crea con una
   contraseña de BD y un secreto JWT nuevos; Google/Microsoft se copian de backend\.env.
 #>
 param(
-  [ValidateSet('all', 'infra', 'api')] [string]$Only = 'all',
+  [ValidateSet('all', 'infra', 'api', 'dashboard')] [string]$Only = 'all',
   [string]$ResourceGroup = 'rg-emc-academy',
   [string]$Location = 'northcentralus',
   [int]$MinReplicas = 0,
@@ -168,6 +169,14 @@ if ($Only -in 'all', 'api') {
   }
   Write-Host "Desplegando $image..." -ForegroundColor Cyan
   $out = Deploy-Infra $image
+}
+
+# ---------- 5. Dashboard de costos (portal de Azure) ----------
+if ($Only -in 'all', 'dashboard') {
+  Write-Host 'Desplegando el dashboard de costos...' -ForegroundColor Cyan
+  $dash = Invoke-Az deployment group create -g $ResourceGroup -n emc-dashboard --template-file (Join-Path $PSScriptRoot 'dashboard.bicep') --query properties.outputs.dashboardUrl.value -o tsv
+  Write-Host "Dashboard de costos   : $dash" -ForegroundColor Green
+  if ($Only -eq 'dashboard') { return }
 }
 
 Write-Host ''

@@ -39,7 +39,7 @@ const COURSES: SeedCourse[] = [
     modules: ['Fundamentos: variables, tipos de datos y operadores', 'Estructuras de control y funciones', 'Listas, diccionarios y manejo de archivos', 'Programación orientada a objetos', 'Librerías y automatización de tareas', 'Proyecto final'],
   },
   {
-    slug: 'fundamento-de-ia', name: 'Fundamento de IA', line: 'PROGRAM',
+    slug: 'fundamento-de-ia', name: 'IA Generativa y Agentes Inteligentes', line: 'PROGRAM',
     summary: 'Comprende cómo funciona la inteligencia artificial y aplícala de forma práctica y responsable en tu trabajo.',
     objective: 'Que el participante entienda los conceptos clave de la IA y use herramientas de IA generativa en casos reales.',
     audience: 'Profesionales, emprendedores y estudiantes interesados en la IA.',
@@ -83,7 +83,7 @@ const COURSES: SeedCourse[] = [
 /** Precio que se paga (céntimos). Kids & Teens: precio especial (el regular y las cuotas se muestran en el portal). */
 const PRICE_CENTS: Record<string, number> = {
   python: 42000,
-  'fundamento-de-ia': 65000,
+  'fundamento-de-ia': 42000,
   ciberseguridad: 65000,
   'coding-explorers': 48000,
   'game-creators': 48000,
@@ -95,7 +95,7 @@ async function seedCourses() {
     const data = {
       name: c.name, line: c.line, level: c.level ?? null, tool: c.tool ?? null,
       summary: c.summary, objective: c.objective, audience: c.audience, requirements: c.requirements,
-      priceCents: PRICE_CENTS[c.slug] ?? 65000, currency: 'PEN', totalHours: 32, status: 'PUBLISHED' as const,
+      priceCents: PRICE_CENTS[c.slug] ?? 65000, currency: 'PEN', totalHours: c.slug === 'python' ? 60 : 32, status: 'PUBLISHED' as const,
     };
     const course = await prisma.course.upsert({ where: { slug: c.slug }, create: { slug: c.slug, ...data }, update: data });
     await prisma.courseModule.deleteMany({ where: { courseId: course.id } });

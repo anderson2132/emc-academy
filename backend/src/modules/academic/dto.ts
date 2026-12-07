@@ -110,6 +110,14 @@ export class UpdateCourseDto {
   @MaxLength(200, { each: true })
   requirements?: string[];
 
+  /** Horas totales del curso. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(500)
+  totalHours?: number;
+
   /** Precio en céntimos (S/ 450 = 45000). */
   @IsOptional()
   @Type(() => Number)

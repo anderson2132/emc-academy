@@ -438,6 +438,7 @@ export class AcademicService {
           audience: trimOrNull(dto.audience),
           ...(dto.requirements !== undefined ? { requirements: dto.requirements.map((r) => r.trim()).filter(Boolean) } : {}),
           ...(dto.priceCents !== undefined ? { priceCents: dto.priceCents } : {}),
+          ...(dto.totalHours !== undefined ? { totalHours: dto.totalHours } : {}),
           ...(dto.status !== undefined ? { status: dto.status } : {}),
         },
       });

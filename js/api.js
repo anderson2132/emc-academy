@@ -29,8 +29,8 @@ if (IS_AZURE_PORTAL && AZURE_API_ORIGIN && location.pathname.includes('/campus/'
 
 const API_BASE = window.EMC_API_BASE ||
   (IS_LOCAL ? `http://${location.hostname}:3000`
-    : IS_PROD_DOMAIN ? 'https://api.emcacademy.pe'
-    : IS_RAILWAY || IS_AZURE_APP ? location.origin
+    // Azure sirve portal + campus + API en el mismo origen (www.emcacademy.pe).
+    : IS_PROD_DOMAIN || IS_RAILWAY || IS_AZURE_APP ? location.origin
     : null);
 
 const NO_REFRESH = new Set(['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register']);

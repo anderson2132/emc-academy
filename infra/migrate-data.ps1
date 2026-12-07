@@ -39,6 +39,22 @@ $hostName = Invoke-Az postgres flexible-server show -g $ResourceGroup -n $server
 $admin = Invoke-Az postgres flexible-server show -g $ResourceGroup -n $server --query administratorLogin -o tsv
 $target = "postgresql://${admin}:$($az['POSTGRES_ADMIN_PASSWORD'])@${hostName}:5432/${Database}?sslmode=require"
 
+# TLS hacia Neon: verificar con los certificados del sistema; si libpq no puede, usar TLS sin verificar
+# (sigue cifrado; aceptable para esta copia puntual).
+$sep = if ($source.Contains('?')) { '&' } else { '?' }
+$verified = "$source${sep}sslrootcert=system"
+$ErrorActionPreference = 'Continue'   # PS 5.1: con 'Stop', el stderr de un exe detiene el script
+& "$PgBin\psql.exe" $verified -At -c 'select 1' 2>&1 | Out-Null
+$ok = ($LASTEXITCODE -eq 0)
+$ErrorActionPreference = 'Stop'
+if ($ok) { $source = $verified; Write-Host 'Neon: TLS verificado (certificados del sistema).' -ForegroundColor Cyan }
+else {
+  $source = $source -replace 'sslmode=verify-full', 'sslmode=require'
+  & "$PgBin\psql.exe" $source -At -c 'select 1' | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'No se pudo conectar a Neon.' }
+  Write-Host 'Neon: TLS cifrado sin verificación de certificado (sslmode=require).' -ForegroundColor Yellow
+}
+
 $ip = (Invoke-RestMethod 'https://api.ipify.org' -UseBasicParsing).Trim()
 $dump = Join-Path $env:TEMP "emc-neon-$(Get-Date -Format yyyyMMdd-HHmmss).dump"
 Write-Host "Abriendo firewall de $server para $ip..." -ForegroundColor Cyan

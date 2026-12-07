@@ -5,7 +5,7 @@
  *   npm run db:seed:dev
  *   npm run db:seed:dev -- --only=GUARDIAN   # solo ese rol (no toca las demás contraseñas)
  *
- * La contraseña del apoderado se toma de TEST_GUARDIAN_PASSWORD si existe.
+ * Las contraseñas se toman de TEST_*_PASSWORD si existen (obligatorio fuera de local).
  */
 import { PrismaPg } from '@prisma/adapter-pg';
 import { hash } from '@node-rs/argon2';
@@ -25,17 +25,16 @@ if (process.env.NODE_ENV === 'production') {
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL! }) });
 
-/** Contraseñas solo para pruebas locales. */
+/**
+ * Las contraseñas por defecto son PÚBLICAS (este repo es público): solo sirven en local.
+ * En una base en la nube se usan TEST_{ADMIN,TEACHER,STUDENT,GUARDIAN}_PASSWORD de .env.
+ */
+const pwd = (key: string, fallback: string) => process.env[key] || fallback;
 const TEST_USERS: { email: string; password: string; fullName: string; role: Role }[] = [
-  { email: 'admin.prueba@emcacademy.local', password: 'AdminPrueba2026!', fullName: 'Admin de Prueba', role: 'ADMIN' },
-  { email: 'docente.prueba@emcacademy.local', password: 'DocentePrueba2026!', fullName: 'Docente de Prueba', role: 'TEACHER' },
-  { email: 'alumno.prueba@emcacademy.local', password: 'AlumnoPrueba2026!', fullName: 'Alumno de Prueba', role: 'STUDENT' },
-  {
-    email: 'apoderado.prueba@emcacademy.local',
-    password: process.env.TEST_GUARDIAN_PASSWORD || 'ApoderadoPrueba2026!',
-    fullName: 'Apoderado de Prueba',
-    role: 'GUARDIAN',
-  },
+  { email: 'admin.prueba@emcacademy.local', password: pwd('TEST_ADMIN_PASSWORD', 'AdminPrueba2026!'), fullName: 'Admin de Prueba', role: 'ADMIN' },
+  { email: 'docente.prueba@emcacademy.local', password: pwd('TEST_TEACHER_PASSWORD', 'DocentePrueba2026!'), fullName: 'Docente de Prueba', role: 'TEACHER' },
+  { email: 'alumno.prueba@emcacademy.local', password: pwd('TEST_STUDENT_PASSWORD', 'AlumnoPrueba2026!'), fullName: 'Alumno de Prueba', role: 'STUDENT' },
+  { email: 'apoderado.prueba@emcacademy.local', password: pwd('TEST_GUARDIAN_PASSWORD', 'ApoderadoPrueba2026!'), fullName: 'Apoderado de Prueba', role: 'GUARDIAN' },
 ];
 
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice('--only='.length).toUpperCase();

@@ -1,10 +1,10 @@
-<#
+﻿<#
   EMC Academy — despliegue en Azure.
 
   Uso (desde la raíz del repo, con `az login` hecho en la cuenta del proyecto):
     powershell -ExecutionPolicy Bypass -File infra\deploy.ps1             # infraestructura + API (portal y campus incluidos)
     powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only infra # solo infraestructura
-    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only api   # solo nueva imagen de la API
+    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only api   # solo nueva imagen de la API (ya construida por GitHub Actions)
 
   Secretos: infra\.env.azure (ignorado por git). Si no existe se crea con una
   contraseña de BD y un secreto JWT nuevos; Google/Microsoft se copian de backend\.env.
@@ -13,7 +13,8 @@ param(
   [ValidateSet('all', 'infra', 'api')] [string]$Only = 'all',
   [string]$ResourceGroup = 'rg-emc-academy',
   [string]$Location = 'northcentralus',
-  [int]$MinReplicas = 0
+  [int]$MinReplicas = 0,
+  [string]$ImageTag = ''   # vacío = sha-<commit actual>
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -116,7 +117,10 @@ function Deploy-Infra([string]$image) {
 }
 
 function Get-CurrentImage {
-  try { return (Invoke-Az containerapp show -g $ResourceGroup -n emcacad-api --query 'properties.template.containers[0].image' -o tsv) } catch { return '' }
+  # La primera vez la Container App no existe: se consulta en silencio.
+  $exists = & az resource list -g $ResourceGroup --resource-type Microsoft.App/containerApps --query "[?name=='emcacad-api'] | length(@)" -o tsv 2>$null
+  if ("$exists" -ne '1') { return '' }
+  return (Invoke-Az containerapp show -g $ResourceGroup -n emcacad-api --query 'properties.template.containers[0].image' -o tsv)
 }
 
 $current = Get-CurrentImage
@@ -129,18 +133,29 @@ if ($Only -in 'all', 'infra') {
   $out = (Invoke-Az deployment group show -g $ResourceGroup -n emc-main --query properties.outputs -o json) | ConvertFrom-Json
 }
 
-# ---------- 4. Imagen de la API ----------
+# ---------- 4. Imagen de la API (la construye GitHub Actions: .github/workflows/build-api.yml) ----------
 if ($Only -in 'all', 'api') {
-  Push-Location $root
-  try { $tag = (git rev-parse --short HEAD).Trim() } finally { Pop-Location }
-  $image = "$($out.acrLoginServer.value)/emc-api:$tag"
-  Write-Host "Construyendo $image en ACR..." -ForegroundColor Cyan
-  Invoke-Az acr build --registry $out.acrName.value --image "emc-api:$tag" --file (Join-Path $root 'backend\Dockerfile') $root -o none
-  Write-Host 'Actualizando la Container App...' -ForegroundColor Cyan
+  if (-not $ImageTag) {
+    Push-Location $root
+    try { $ImageTag = 'sha-' + (git rev-parse --short=7 HEAD).Trim() } finally { Pop-Location }
+  }
+  $repo = 'anderson2132/emc-academy-api'
+  $image = "ghcr.io/${repo}:$ImageTag"
+  # Comprueba que la imagen exista y sea pública (sin credenciales, como la descargará Azure).
+  try {
+    $tok = (Invoke-RestMethod "https://ghcr.io/token?scope=repository:${repo}:pull" -UseBasicParsing).token
+    Invoke-WebRequest "https://ghcr.io/v2/$repo/manifests/$ImageTag" -Method Head -UseBasicParsing -Headers @{
+      Authorization = "Bearer $tok"
+      Accept = 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json'
+    } | Out-Null
+  } catch {
+    throw "La imagen $image no existe o no es pública. Revisa que el workflow build-api haya terminado (gh run list --workflow build-api) y que el paquete emc-academy-api sea Public en GitHub."
+  }
+  Write-Host "Desplegando $image..." -ForegroundColor Cyan
   $out = Deploy-Infra $image
 }
 
 Write-Host ''
 Write-Host "Portal + campus + API : $($out.apiUrl.value)" -ForegroundColor Green
 Write-Host "Archivos (Blob)       : $($out.storageAccountName.value)" -ForegroundColor Green
-Write-Host "PostgreSQL   : $($out.postgresHost.value) / $($out.databaseName.value)" -ForegroundColor Green
+Write-Host "PostgreSQL            : $($out.postgresHost.value) / $($out.databaseName.value)" -ForegroundColor Green

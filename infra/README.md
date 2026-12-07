@@ -2,8 +2,8 @@
 
 | Pieza | Recurso Azure | Notas |
 |---|---|---|
-| Portal + campus + API | Container App `emcacad-api` | Sirve `frontend/` y la API en el mismo origen (Static Web Apps no existe en las regiones permitidas). Escala 0–1 réplicas; imagen desde ACR con identidad administrada |
-| Imágenes | Container Registry **Basic** | `az acr build` construye en la nube (no hace falta Docker local) |
+| Portal + campus + API | Container App `emcacad-api` | Sirve `frontend/` y la API en el mismo origen (Static Web Apps no existe en las regiones permitidas). Escala 0–1 réplicas; imagen pública desde GHCR |
+| Imagen | GitHub Container Registry (`ghcr.io/anderson2132/emc-academy-api`) | La construye GitHub Actions ([build-api.yml](../.github/workflows/build-api.yml)) en cada push a `main`; Azure for Students no permite ACR Tasks. Gratis |
 | Base de datos | PostgreSQL Flexible **B1ms** | BD `emcacademy`, TLS obligatorio, solo acceso desde Azure (+ tu IP durante la migración) |
 | Grabaciones y materiales | Storage Account (Blob, LRS, privado) | Contenedores `grabaciones` y `materiales`; grabaciones a Cool a los 60 días; acceso solo con SAS corto firmado por la API; tope de 5 GB nuevos/mes (lo controla la API) |
 | Alerta de costo | Budget del grupo de recursos | US$ 15/mes, avisos al 50 % y 90 % y al 100 % previsto; correo en `BUDGET_EMAIL` de `.env.azure` |
@@ -34,9 +34,10 @@ powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only api      # nueva
 powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -MinReplicas 1 # API siempre encendida
 ```
 
-El script verifica la cuenta activa, crea `rg-emc-academy`, despliega la infraestructura,
-construye la imagen en ACR, la publica en la Container App (que aplica `prisma migrate deploy`
-al arrancar). El portal y el campus van dentro de la misma imagen.
+El script verifica la cuenta activa, crea/actualiza `rg-emc-academy` y despliega la imagen
+`sha-<commit>` que GitHub Actions publicó para el commit actual (espera a que el workflow
+`build-api` termine: `gh run list --workflow build-api`). La Container App aplica
+`prisma migrate deploy` al arrancar. El portal y el campus van dentro de la misma imagen.
 
 Después del primer despliegue:
 - Agregar las URLs de retorno en Google y en Entra (app "EMC Academy"):

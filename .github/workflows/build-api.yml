@@ -1,0 +1,56 @@
+# Construye la imagen de la API (+ portal + campus) y la publica en GitHub Container Registry.
+# Azure for Students no permite ACR Tasks, así que la imagen se construye aquí.
+# Despliegue en Azure: infra\deploy.ps1 -Only api (usa la etiqueta sha-<commit corto>).
+name: build-api
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - '.dockerignore'
+      - '.github/workflows/build-api.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/emc-academy-api
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Etiqueta corta
+        id: tag
+        run: echo "short=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.tag.outputs.short }}
+            ${{ env.IMAGE }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Resumen
+        run: echo "Imagen publicada ${{ env.IMAGE }}:${{ steps.tag.outputs.short }}" >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,8 @@
 //
 //   Container App ................ API NestJS + portal + campus (mismo origen → cookie de 1.ª parte)
 //   Storage Account .............. grabaciones y materiales (privado, SAS desde la API)
-//   Container Registry (Basic) ... imagen Docker de la API
+//   Imagen ....................... GitHub Container Registry (ghcr.io), construida por GitHub Actions
+//                                  (Azure for Students no permite ACR Tasks)
 //   PostgreSQL Flexible (B1ms) ... base de datos
 //   Log Analytics ................ logs de la API
 //
@@ -48,7 +49,7 @@ param microsoftClientId string = ''
 param microsoftClientSecret string = ''
 param microsoftTenant string = 'common'
 
-@description('Imagen de la API (p. ej. emcacadacr.azurecr.io/emc-api:abc123). Vacío = imagen de ejemplo hasta el primer build.')
+@description('Imagen pública de la API (p. ej. ghcr.io/anderson2132/emc-academy-api:sha-abc1234). Vacío = imagen de ejemplo.')
 param apiImage string = ''
 
 @description('Réplicas mínimas: 0 = escala a cero (barato, arranque en frío); 1 = siempre encendida.')
@@ -76,7 +77,6 @@ param tags object = {
 }
 
 var suffix = uniqueString(resourceGroup().id)
-var acrName = '${prefix}acr${take(suffix, 6)}'
 var pgName = '${prefix}-pg-${take(suffix, 6)}'
 var dbName = 'emcacademy'
 var appName = '${prefix}-api'
@@ -96,31 +96,11 @@ resource logs 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   }
 }
 
-// ---------- Registro de imágenes ----------
-resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: acrName
-  location: location
-  tags: tags
-  sku: { name: 'Basic' }
-  properties: { adminUserEnabled: false }
-}
-
-// Identidad de la API para descargar la imagen del registro (sin contraseñas).
+// Identidad de la API (acceso a Blob Storage sin claves).
 resource apiIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: '${prefix}-api-id'
   location: location
   tags: tags
-}
-
-var acrPullRoleId = subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '7f951dda-4ed3-4680-a7ca-43fe172d538d')
-resource acrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(acr.id, apiIdentity.id, acrPullRoleId)
-  scope: acr
-  properties: {
-    principalId: apiIdentity.properties.principalId
-    principalType: 'ServicePrincipal'
-    roleDefinitionId: acrPullRoleId
-  }
 }
 
 // ---------- Archivos: grabaciones y materiales (privado, acceso solo vía API con SAS) ----------
@@ -284,7 +264,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
     type: 'UserAssigned'
     userAssignedIdentities: { '${apiIdentity.id}': {} }
   }
-  dependsOn: [acrPull, apiBlobAccess, pgDb, pgAllowAzure]
+  dependsOn: [apiBlobAccess, pgDb, pgAllowAzure]
   properties: {
     managedEnvironmentId: env.id
     configuration: {
@@ -295,9 +275,6 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
         transport: 'auto'
         allowInsecure: false
       }
-      registries: [
-        { server: acr.properties.loginServer, identity: apiIdentity.id }
-      ]
       secrets: concat([
         { name: 'database-url', value: databaseUrl }
         { name: 'jwt-access-secret', value: jwtAccessSecret }
@@ -368,8 +345,6 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = if (!empty(budgetEm
 }
 
 output storageAccountName string = storage.name
-output acrLoginServer string = acr.properties.loginServer
-output acrName string = acr.name
 output apiUrl string = apiOrigin
 output apiName string = api.name
 output postgresHost string = pg.properties.fullyQualifiedDomainName

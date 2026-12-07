@@ -1,7 +1,7 @@
 /* =========================================================
    EMC Academy — Lógica de páginas (prototipo sin backend)
 ========================================================= */
-(function () {
+(window.EMC_CATALOG_READY || Promise.resolve()).then(function () {
   const R = document.body.dataset.root || '';
   const page = document.body.dataset.page || '';
   const F = COURSE_FORMAT;
@@ -61,8 +61,10 @@
     const level = c.level ? `<span class="level-pill">Nivel ${c.level}</span>` : '';
     return `
       <article class="course-card area-${c.area}">
-        <div class="course-visual">
-          <i class="${c.icon}" aria-hidden="true"></i>
+        <div class="course-visual${c.image ? ' has-image' : ''}">
+          ${c.image
+            ? `<img src="${esc(c.image)}" alt="${esc(c.imageAlt || c.name)}" loading="lazy" width="1200" height="675">`
+            : `<i class="${c.icon}" aria-hidden="true"></i>`}
           ${level}
         </div>
         <div class="course-body">
@@ -210,6 +212,8 @@
         <section class="section">
           <div class="container program-layout">
             <div class="program-main">
+              ${c.image ? `<figure class="program-cover"><img src="${esc(c.image)}" alt="${esc(c.imageAlt || c.name)}" width="1200" height="675"></figure>` : ''}
+              ${c.description ? `<div class="info-block"><h2><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Descripción</h2>${esc(c.description).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')}</div>` : ''}
               <div class="info-block">
                 <h2><i class="fa-solid fa-bullseye" aria-hidden="true"></i> Objetivo</h2>
                 <p>${esc(c.objective)}</p>
@@ -310,4 +314,4 @@
   };
 
   if (pages[page]) pages[page]();
-})();
+});

@@ -261,6 +261,12 @@ h1, h2, h3, h4 {
   content: ''; position: absolute; inset: 0;
   background: radial-gradient(circle at 80% 20%, rgba(255, 255, 255, .18), transparent 50%);
 }
+.course-visual.has-image { height: auto; aspect-ratio: 16 / 9; }
+.course-visual.has-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.course-visual.has-image::after { background: linear-gradient(180deg, transparent 55%, rgba(6, 13, 28, .45)); }
+.course-visual .level-pill { z-index: 1; }
+.program-cover { margin: 0 0 2rem; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border); aspect-ratio: 16 / 9; max-width: 100%; }
+.program-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .area-programacion .course-visual, .upcoming-icon.area-programacion { background: linear-gradient(135deg, #1e6bff, #0a1d3d); }
 .area-ia .course-visual, .upcoming-icon.area-ia { background: linear-gradient(135deg, #4f8cff, #142a4d); }
 .area-ciberseguridad .course-visual, .upcoming-icon.area-ciberseguridad { background: linear-gradient(135deg, #0e3a8a, #060d1c); }
@@ -838,3 +844,29 @@ body.console-mode .campus > .container { max-width: none; padding: 0; }
   .cal-grid { display: none; }
   .cal-agenda { display: flex; }
 }
+
+/* ---------- Panel: cursos del portal (Administrador / Editor de contenido) ---------- */
+.text-success { color: var(--success); }
+.course-thumb-cell { width: 76px; }
+.course-thumb { display: block; width: 64px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+.course-thumb-icon { display: grid; place-items: center; background: var(--grad); color: #fff; font-size: 1rem; }
+.course-form .form-section { margin: 1.25rem 0 0; padding-top: 1rem; border-top: 1px solid var(--border); font-size: .95rem; color: var(--text); }
+.course-form .form-section:first-of-type { border-top: 0; padding-top: 0; margin-top: .25rem; }
+.course-form label i { margin-left: .35rem; color: var(--blue-light); }
+.plan-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; padding: .6rem .75rem; margin-bottom: .5rem; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+.plan-row .input-sm { min-width: 0; width: 7.5rem; padding: .35rem .7rem; }
+.plan-row .input-sm.plan-n { width: 4.5rem; }
+.plan-row select.input-sm { width: auto; }
+.plan-row label { display: inline-flex; align-items: center; gap: .4rem; margin: 0; font-size: .85rem; color: var(--text-dim); }
+.plan-row .plan-sum { margin-left: auto; }
+.course-image-card { margin-top: 1.25rem; }
+.course-image-layout { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.course-image-preview { aspect-ratio: 16 / 9; max-width: 100%; border-radius: var(--radius-sm); border: 1px dashed var(--border); display: grid; place-items: center; overflow: hidden; background: var(--bg); text-align: center; padding: .5rem; }
+.course-image-preview img { width: 100%; height: 100%; object-fit: cover; }
+.course-image-preview:has(img) { padding: 0; border-style: solid; }
+.image-rules { margin: 0 0 .75rem; padding-left: 1.1rem; color: var(--text-dim); display: grid; gap: .25rem; list-style: disc; }
+@media (max-width: 720px) {
+  .course-image-layout { grid-template-columns: 1fr; }
+  .plan-row .plan-sum { margin-left: 0; width: 100%; }
+}
+.nowrap { white-space: nowrap; }

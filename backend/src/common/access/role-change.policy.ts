@@ -5,7 +5,7 @@
  *  - Quitar: la cuenta debe tener el rol; no puede quedar sin roles (para quitar el acceso, se suspende);
  *    un admin no se quita a sí mismo el rol ADMIN; nunca puede quedar la plataforma sin administradores activos.
  */
-export type RoleValue = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'GUARDIAN';
+export type RoleValue = 'ADMIN' | 'TEACHER' | 'STUDENT' | 'GUARDIAN' | 'CONTENT_EDITOR';
 
 export type RoleChangeDenyReason =
   | 'ACCOUNT_NOT_ACTIVE'

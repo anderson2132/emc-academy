@@ -55,6 +55,11 @@ const AREAS = {
 };
 
 /* BORRADOR: resúmenes, objetivos y temarios son referenciales */
+/*
+ * RESPALDO: los cursos reales se editan en el campus (Cursos del portal) y la página los
+ * trae de la API con catalog.js. Esta lista solo se usa si la API no responde
+ * (p. ej. la copia en GitHub Pages).
+ */
 const COURSES = [
   {
     slug: 'python',

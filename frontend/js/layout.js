@@ -50,7 +50,7 @@
       <li class="has-dropdown">
         <a href="${R}${item.href}" class="nav-link"${active}>${item.label}
           <i class="fa-solid fa-chevron-down caret" aria-hidden="true"></i></a>
-        <ul class="dropdown">${sub}</ul>
+        <ul class="dropdown" id="dd-${item.id}">${sub}</ul>
       </li>`;
   }).join('');
 
@@ -71,8 +71,8 @@
       </div>
     </header>`;
 
-  const footerCol = (title, links) => `
-    <div class="footer-col">
+  const footerCol = (title, links, id = '') => `
+    <div class="footer-col"${id ? ` id="${id}"` : ''}>
       <h3>${title}</h3>
       <ul>${links.map(l => `<li><a href="${R}${l.href}">${l.label}</a></li>`).join('')}</ul>
     </div>`;
@@ -91,8 +91,8 @@
             <a href="${CONFIG.social.linkedin}" aria-label="LinkedIn"><i class="fa-brands fa-linkedin-in"></i></a>
           </div>
         </div>
-        ${footerCol('Programas', programas.map(c => ({ label: c.name, href: `programa.html?c=${c.slug}` })))}
-        ${footerCol('Kids & Teens', kids.map(c => ({ label: c.name, href: `programa.html?c=${c.slug}` })))}
+        ${footerCol('Programas', programas.map(c => ({ label: c.name, href: `programa.html?c=${c.slug}` })), 'fc-programas')}
+        ${footerCol('Kids & Teens', kids.map(c => ({ label: c.name, href: `programa.html?c=${c.slug}` })), 'fc-kids')}
         ${footerCol('Academia', [
           { label: 'Nosotros', href: 'nosotros.html' },
           { label: 'Docentes', href: 'docentes.html' },
@@ -118,6 +118,26 @@
 
   document.body.insertAdjacentHTML('afterbegin', header);
   document.body.insertAdjacentHTML('beforeend', footer);
+
+  // Cuando llega el catálogo del campus (catalog.js), se actualizan solo los enlaces a cursos.
+  if (window.EMC_CATALOG_READY) {
+    window.EMC_CATALOG_READY.then(source => {
+      if (source !== 'api') return;
+      const prog = COURSES.filter(c => c.line === 'programas');
+      const kidsNow = COURSES.filter(c => c.line === 'kids');
+      const item = (label, href, icon) => `<li><a href="${R}${href}"><i class="${icon}" aria-hidden="true"></i>${label}</a></li>`;
+      const dp = document.getElementById('dd-programas');
+      if (dp) dp.innerHTML = prog.map(c => item(c.name, `programa.html?c=${c.slug}`, c.icon)).join('')
+        + item('Ver todos los programas', 'programas.html', 'fa-solid fa-arrow-right');
+      const dk = document.getElementById('dd-kids');
+      if (dk) dk.innerHTML = kidsNow.map(c => item(`${c.level ? `Nivel ${c.level} · ` : ''}${c.name}`, `programa.html?c=${c.slug}`, c.icon)).join('');
+      const links = list => list.map(c => `<li><a href="${R}programa.html?c=${c.slug}">${c.name}</a></li>`).join('');
+      const fp = document.querySelector('#fc-programas ul');
+      if (fp) fp.innerHTML = links(prog);
+      const fk = document.querySelector('#fc-kids ul');
+      if (fk) fk.innerHTML = links(kidsNow);
+    });
+  }
 
   /* Menú móvil */
   const toggle = document.querySelector('.nav-toggle');

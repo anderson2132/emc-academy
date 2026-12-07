@@ -59,12 +59,14 @@ async function api(path, { method = 'GET', body } = {}, retry = true) {
     throw new ApiError('El Campus Virtual estará disponible próximamente. Mientras tanto, escríbenos por WhatsApp.', 0, 'NO_API');
   }
   let res;
+  // FormData (subida de archivos): el navegador pone el Content-Type multipart con su boundary.
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   try {
     res = await fetch(API_BASE + path, {
       method,
       credentials: 'include',
-      headers: body ? { 'Content-Type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined
+      headers: body && !isForm ? { 'Content-Type': 'application/json' } : {},
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined
     });
   } catch {
     throw new ApiError('No se pudo conectar con el servidor. ¿Está encendida la API (http://localhost:3000)?', 0, 'NETWORK');

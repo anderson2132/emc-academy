@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AcademicService } from './academic.service';
-import { AssignUserDto, CreateGroupDto, DeleteDto, UpdateCourseDto, UpdateGroupDto } from './dto';
+import { AssignUserDto, CreateGroupDto, DeleteDto, UpdateGroupDto } from './dto';
 import { CurrentUser, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/auth/auth-user';
 
@@ -13,24 +13,9 @@ import type { AuthUser } from '../../common/auth/auth-user';
 export class AdminAcademicController {
   constructor(private readonly academic: AcademicService) {}
 
-  @Get('courses')
-  courses() {
-    return this.academic.listCourses();
-  }
-
   @Get('summary')
   summary() {
     return this.academic.adminSummary();
-  }
-
-  @Get('courses/:id')
-  course(@Param('id', ParseUUIDPipe) id: string) {
-    return this.academic.courseDetail(id);
-  }
-
-  @Patch('courses/:id')
-  updateCourse(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCourseDto, @Req() req: Request) {
-    return this.academic.updateCourse(admin, id, dto, req.ip);
   }
 
   @Get('groups')

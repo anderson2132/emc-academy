@@ -10,7 +10,7 @@ import {
   contentDeadline,
 } from '../../common/access/course-access.policy';
 import { Prisma } from '../../generated/prisma/client';
-import type { CreateGroupDto, DeleteDto, UpdateCourseDto, UpdateGroupDto } from './dto';
+import type { CreateGroupDto, DeleteDto, UpdateGroupDto } from './dto';
 import type { PrismaTx } from '../../prisma/prisma.service';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,13 +40,6 @@ export class AcademicService {
 
   // ───────────── Administración ─────────────
 
-  listCourses() {
-    return this.prisma.course.findMany({
-      where: { deletedAt: null },
-      orderBy: [{ line: 'asc' }, { level: 'asc' }, { name: 'asc' }],
-      select: { id: true, slug: true, name: true, line: true, level: true, priceCents: true, status: true },
-    });
-  }
 
   async listGroups() {
     const groups = await this.prisma.academicGroup.findMany({
@@ -409,54 +402,6 @@ export class AcademicService {
 
   // ───────────── Cursos y temario (admin) ─────────────
 
-  async courseDetail(courseId: string) {
-    const c = await this.prisma.course.findFirst({
-      where: { id: courseId, deletedAt: null },
-      include: { modules: { select: { position: true, title: true }, orderBy: { position: 'asc' } } },
-    });
-    if (!c) throw new NotFoundException({ code: 'COURSE_NOT_FOUND', message: 'Curso no encontrado.' });
-    return {
-      id: c.id, slug: c.slug, name: c.name, line: c.line, level: c.level, tool: c.tool,
-      summary: c.summary, description: c.description, objective: c.objective, audience: c.audience,
-      requirements: c.requirements, priceCents: c.priceCents, totalHours: c.totalHours, status: c.status,
-      modules: c.modules,
-    };
-  }
-
-  /** El precio nuevo solo aplica a matrículas nuevas: cada matrícula guarda el precio con que se aprobó. */
-  async updateCourse(admin: AuthUser, courseId: string, dto: UpdateCourseDto, ip?: string) {
-    const before = await this.courseDetail(courseId);
-    const trimOrNull = (v: string | undefined) => (v === undefined ? undefined : v.trim() || null);
-    await this.prisma.$transaction(async (tx) => {
-      await tx.course.update({
-        where: { id: courseId },
-        data: {
-          ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
-          ...(dto.summary !== undefined ? { summary: dto.summary.trim() } : {}),
-          description: trimOrNull(dto.description),
-          objective: trimOrNull(dto.objective),
-          audience: trimOrNull(dto.audience),
-          ...(dto.requirements !== undefined ? { requirements: dto.requirements.map((r) => r.trim()).filter(Boolean) } : {}),
-          ...(dto.priceCents !== undefined ? { priceCents: dto.priceCents } : {}),
-          ...(dto.totalHours !== undefined ? { totalHours: dto.totalHours } : {}),
-          ...(dto.status !== undefined ? { status: dto.status } : {}),
-        },
-      });
-      if (dto.modules !== undefined) {
-        const titles = dto.modules.map((t) => t.trim()).filter(Boolean);
-        await tx.courseModule.deleteMany({ where: { courseId } });
-        if (titles.length) {
-          await tx.courseModule.createMany({ data: titles.map((title, i) => ({ courseId, position: i + 1, title })) });
-        }
-      }
-      const { modules: _m, ...rest } = before;
-      await this.audit.log({
-        actorId: admin.id, action: 'course.update', entity: 'course', entityId: courseId,
-        before: { ...rest, modules: before.modules.map((m) => m.title) }, after: { ...dto }, ip,
-      }, tx);
-    });
-    return this.courseDetail(courseId);
-  }
 
   // ───────────── Alumno ─────────────
 

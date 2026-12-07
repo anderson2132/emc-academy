@@ -10,7 +10,7 @@ import type { CreateAccountRequestDto } from './dto';
 import { decideRoleChange, ROLE_CHANGE_MESSAGES } from '../../common/access/role-change.policy';
 import { ADMIN_ACTION_MESSAGES, checkDelete, checkSuspend, deletionMode, reactivatedStatus, type AccountSnapshot, type AdminActionError } from '../../common/access/account-admin.policy';
 
-const ROLE_LABEL = { STUDENT: 'alumno', GUARDIAN: 'apoderado', TEACHER: 'docente', ADMIN: 'administrador' } as const;
+const ROLE_LABEL = { STUDENT: 'alumno', GUARDIAN: 'apoderado', TEACHER: 'docente', ADMIN: 'administrador', CONTENT_EDITOR: 'editor de contenido' } as const;
 
 function slugify(text: string): string {
   return text

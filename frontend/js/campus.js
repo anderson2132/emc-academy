@@ -14,7 +14,7 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const params = new URLSearchParams(location.search);
 
-  const ROLE_LABEL = { ADMIN: 'Administrador', TEACHER: 'Docente', STUDENT: 'Alumno', GUARDIAN: 'Apoderado' };
+  const ROLE_LABEL = { ADMIN: 'Administrador', TEACHER: 'Docente', STUDENT: 'Alumno', GUARDIAN: 'Apoderado', CONTENT_EDITOR: 'Editor de contenido' };
   const STATUS_LABEL = {
     PENDING_VERIFICATION: ['Correo sin verificar', 'warning'],
     PENDING_APPROVAL: ['Pendiente de aprobación', 'warning'],
@@ -272,10 +272,16 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           { id: 'vinculos', icon: 'fa-people-roof', label: 'Apoderados', badge: s => s.pendingLinks, blocks: () => [guardianLinksBlock()] },
           { id: 'prematriculas', icon: 'fa-user-clock', label: 'Prematrículas', badge: s => s.claimedPreEnrollments, blocks: () => [preEnrollmentsBlock()] },
           { id: 'grupos', icon: 'fa-layer-group', label: 'Grupos y pagos', badge: s => s.overdueCount, badgeType: 'danger', blocks: () => [enrollmentRequestsBlock(), groupsBlock()] },
-          { id: 'cursos', icon: 'fa-book', label: 'Cursos y temario', blocks: () => [coursesBlock()] },
+          { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(true)] },
           { id: 'usuarios', icon: 'fa-users', label: 'Usuarios y roles', blocks: () => [usersBlock()] }
         ]
       });
+    }
+    // Editor de contenido: solo la ficha pública de los cursos (no puede eliminarlos).
+    if (has('CONTENT_EDITOR') && !has('ADMIN')) {
+      sections.push({ title: 'Contenido', views: [
+        { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(false)] }
+      ] });
     }
     if (has('TEACHER')) {
       sections.push({ title: 'Docente', views: [
@@ -1642,32 +1648,49 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
   }
 
   /* ----- Admin: cursos y temario ----- */
-  function coursesBlock() {
+  /* ----- Cursos: ficha pública (Administrador y Editor de contenido) -----
+     Lo que se guarda aquí es lo que muestra el portal (www.emcacademy.pe). */
+  const COURSE_AREA_LABEL = { programacion: 'Programación', ia: 'Inteligencia Artificial', ciberseguridad: 'Ciberseguridad', kids: 'Kids & Teens' };
+  let courseOptions = null;
+  const loadCourseOptions = async () => (courseOptions = courseOptions || await api('/admin/courses/options'));
+  const imgSrc = url => (url ? `${API_BASE}${url}` : '');
+  const fmtSoles = cents => (cents == null ? '' : (cents / 100).toFixed(2).replace(/\.00$/, ''));
+
+  function coursesBlock(canDelete) {
     return {
       html: `<section class="panel-card">
-          <h2><i class="fa-solid fa-book" aria-hidden="true"></i> Cursos y temario</h2>
+          <div class="panel-card-head"><h2><i class="fa-solid fa-book" aria-hidden="true"></i> Cursos del portal</h2>
+            <button class="btn btn-primary btn-sm" type="button" id="new-course"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nuevo curso</button></div>
+          <p class="muted small">Lo que guardes aquí se publica en <strong>www.emcacademy.pe</strong> al recargar la página. Un curso en <strong>Borrador</strong> no se ve en la web.</p>
           <div id="courses-box"><p class="muted">Cargando…</p></div>
           <div id="course-edit"></div></section>`,
-      init: loadCourses
+      init: () => {
+        $('#new-course').addEventListener('click', () => editCourse(null, canDelete));
+        loadCourses(canDelete);
+      }
     };
   }
 
-  async function loadCourses() {
+  async function loadCourses(canDelete) {
     const box = $('#courses-box');
     if (!box) return;
     try {
       const list = await api('/admin/courses');
       box.innerHTML = `<div class="table-wrap"><table class="table">
-        <thead><tr><th>Curso</th><th>Línea</th><th>Precio</th><th>Estado</th><th></th></tr></thead>
+        <thead><tr><th></th><th>Curso</th><th>Área</th><th>Precio</th><th>Orden</th><th>Estado</th><th></th></tr></thead>
         <tbody>${list.map(c => `<tr>
-          <td><strong>${esc(c.name)}</strong></td>
-          <td class="muted">${c.line === 'KIDS_TEENS' ? `Kids &amp; Teens · nivel ${c.level}` : 'Programa'}</td>
-          <td>${soles(c.priceCents)}</td>
+          <td class="course-thumb-cell">${c.image
+            ? `<img class="course-thumb" src="${esc(imgSrc(`/courses/${c.slug}/image?v=${new Date(c.image.updatedAt).getTime()}`))}" alt="">`
+            : `<span class="course-thumb course-thumb-icon"><i class="${esc(c.icon)}" aria-hidden="true"></i></span>`}</td>
+          <td><strong>${esc(c.name)}</strong><br><span class="muted small">${c.line === 'KIDS_TEENS' ? `Kids &amp; Teens${c.level ? ` · nivel ${c.level}` : ''}` : 'Programa'} · ${c.totalHours} h</span></td>
+          <td class="muted">${esc(COURSE_AREA_LABEL[c.area] || c.area)}</td>
+          <td class="nowrap">${c.regularPriceCents ? `<s class="muted">${soles(c.regularPriceCents)}</s> ` : ''}${soles(c.priceCents)}</td>
+          <td class="muted">${c.sortOrder}</td>
           <td>${pill(COURSE_STATUS[c.status] || [c.status, 'info'])}</td>
           <td class="actions"><button class="btn btn-ghost btn-xs" data-edit-course="${c.id}">Editar</button>
-            <button class="btn btn-ghost btn-xs btn-danger-ghost" data-del-course="${c.id}" data-name="${esc(c.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Eliminar</button></td>
+            ${canDelete ? `<button class="btn btn-ghost btn-xs btn-danger-ghost" data-del-course="${c.id}" data-name="${esc(c.name)}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Eliminar</button>` : ''}</td>
         </tr>`).join('')}</tbody></table></div>`;
-      box.querySelectorAll('[data-edit-course]').forEach(b => b.addEventListener('click', () => editCourse(b.dataset.editCourse)));
+      box.querySelectorAll('[data-edit-course]').forEach(b => b.addEventListener('click', () => editCourse(b.dataset.editCourse, canDelete)));
       box.querySelectorAll('[data-del-course]').forEach(b => b.addEventListener('click', async () => {
         const cid = b.dataset.delCourse, name = b.dataset.name;
         try {
@@ -1678,62 +1701,240 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
             impact,
             expect: name,
             expectLabel: 'el nombre del curso',
-            note: 'El portal público muestra los cursos desde su propio archivo: para retirarlo de la web hay que quitarlo allí aparte.',
+            note: 'Si solo quieres retirarlo de la web sin afectar grupos, cámbialo a Borrador o Archivado.',
             run: body => api(`/admin/courses/${cid}/delete`, { method: 'POST', body })
           });
           if (!done) return;
           $('#course-edit').innerHTML = '';
-          loadCourses(); loadGroups();
+          loadCourses(canDelete); if (typeof loadGroups === 'function') loadGroups();
         } catch (err) { alert(err.message); }
       }));
     } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
   }
 
-  async function editCourse(id) {
+  /** Fila del editor de facilidades de pago. */
+  function planRow(p = {}) {
+    const deposit = p.depositCents != null;
+    return `<div class="plan-row" data-plan>
+      <select class="input-sm" data-plan-kind aria-label="Tipo de facilidad">
+        <option value="cuotas" ${deposit ? '' : 'selected'}>Cuotas</option>
+        <option value="reserva" ${deposit ? 'selected' : ''}>Reserva + cuotas</option></select>
+      <label class="plan-deposit" ${deposit ? '' : 'hidden'}>Reserva S/ <input class="input-sm" data-plan-deposit inputmode="decimal" value="${fmtSoles(p.depositCents)}"></label>
+      <label><input class="input-sm plan-n" data-plan-n type="number" min="1" max="12" value="${p.n || 2}"> cuotas de S/</label>
+      <input class="input-sm" data-plan-amount inputmode="decimal" value="${fmtSoles(p.amountCents)}" aria-label="Monto de cada cuota">
+      <span class="plan-sum muted small" data-plan-sum></span>
+      <button class="link-btn" type="button" data-plan-remove aria-label="Quitar facilidad">✕</button>
+    </div>`;
+  }
+
+  async function editCourse(id, canDelete) {
     const holder = $('#course-edit');
     holder.innerHTML = '<p class="muted">Cargando…</p>';
     try {
-      const c = await api(`/admin/courses/${id}`);
+      const opts = await loadCourseOptions();
+      const isNew = !id;
+      const c = isNew
+        ? { name: '', line: 'PROGRAM', area: 'programacion', level: null, tool: '', icon: 'fa-solid fa-book', tag: '', summary: '', description: '', objective: '', audience: '',
+            requirements: [], modules: [], totalHours: 32, durationLabel: '8 semanas', sessions: 16, sessionHours: 2, perWeek: 2,
+            priceCents: 0, regularPriceCents: null, discountLabel: '', paymentPlans: [], status: 'DRAFT', sortOrder: 100, image: null }
+        : await api(`/admin/courses/${id}`);
+      const R = opts.imageRules;
+      const opt = (obj, cur) => Object.entries(obj).map(([v, l]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+      const num = v => (v == null ? '' : v);
+
       holder.innerHTML = `
-        <form id="course-form" class="form-grid group-detail" novalidate>
-          <div class="panel-card-head full"><h3>Editar: ${esc(c.name)}</h3><button class="btn btn-ghost btn-xs" type="button" id="close-course">Cerrar</button></div>
-          <div class="field"><label for="cf-name">Nombre</label><input id="cf-name" name="name" value="${esc(c.name)}" minlength="2" maxlength="80" required></div>
-          <div class="field"><label for="cf-price">Precio (S/)</label><input id="cf-price" name="price" inputmode="decimal" value="${(c.priceCents / 100).toFixed(2).replace(/\.00$/, '')}" required></div>
-          <div class="field"><label for="cf-hours">Horas totales</label><input id="cf-hours" name="totalHours" type="number" min="1" max="500" step="1" value="${c.totalHours ?? 32}" required></div>
-          <div class="field"><label for="cf-status">Estado</label><select id="cf-status" name="status">${Object.entries(COURSE_STATUS).map(([v, [l]]) => `<option value="${v}" ${v === c.status ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-          <div class="field"><label>Duración</label><input value="${c.totalHours} horas" disabled></div>
-          <div class="field full"><label for="cf-summary">Resumen</label><textarea id="cf-summary" name="summary" minlength="10" maxlength="400" required>${esc(c.summary)}</textarea></div>
+        <form id="course-form" class="form-grid group-detail course-form" novalidate>
+          <div class="panel-card-head full"><h3>${isNew ? 'Nuevo curso' : `Editar: ${esc(c.name)}`}</h3>
+            <span>${!isNew && c.status === 'PUBLISHED' ? `<a class="btn btn-ghost btn-xs" href="../programa.html?c=${esc(c.slug)}" target="_blank" rel="noopener">Ver en la web</a> ` : ''}<button class="btn btn-ghost btn-xs" type="button" id="close-course">Cerrar</button></span></div>
+
+          <h4 class="full form-section">Identidad</h4>
+          <div class="field full"><label for="cf-name">Nombre del curso *</label><input id="cf-name" name="name" value="${esc(c.name)}" minlength="2" maxlength="80" required></div>
+          <div class="field"><label for="cf-line">Línea</label><select id="cf-line" name="line">${opt({ PROGRAM: 'Programas', KIDS_TEENS: 'Kids & Teens' }, c.line)}</select></div>
+          <div class="field"><label for="cf-area">Área</label><select id="cf-area" name="area">${opt(COURSE_AREA_LABEL, c.area)}</select></div>
+          <div class="field"><label for="cf-level">Nivel <span class="muted">(Kids &amp; Teens)</span></label><input id="cf-level" name="level" type="number" min="1" max="10" value="${num(c.level)}"></div>
+          <div class="field"><label for="cf-tool">Herramienta <span class="muted">(ej. Scratch)</span></label><input id="cf-tool" name="tool" maxlength="60" value="${esc(c.tool || '')}"></div>
+          <div class="field"><label for="cf-icon">Ícono <span class="muted">(si no hay imagen)</span> <i id="cf-icon-preview" class="${esc(c.icon)}" aria-hidden="true"></i></label><select id="cf-icon" name="icon">${opt(opts.icons, c.icon)}</select></div>
+          <div class="field"><label for="cf-tag">Etiqueta <span class="muted">(ej. Kids &amp; Teens · Nivel 1)</span></label><input id="cf-tag" name="tag" maxlength="60" value="${esc(c.tag || '')}"></div>
+
+          <h4 class="full form-section">Contenido</h4>
+          <div class="field full"><label for="cf-summary">Resumen * <span class="muted">(se ve en la tarjeta; 10 a 400 caracteres)</span></label><textarea id="cf-summary" name="summary" minlength="10" maxlength="400" required>${esc(c.summary)}</textarea></div>
+          <div class="field full"><label for="cf-desc">Descripción <span class="muted">(opcional; párrafos separados por una línea en blanco)</span></label><textarea id="cf-desc" name="description" maxlength="4000" rows="4">${esc(c.description || '')}</textarea></div>
           <div class="field full"><label for="cf-obj">Objetivo</label><textarea id="cf-obj" name="objective" maxlength="1000">${esc(c.objective || '')}</textarea></div>
-          <div class="field full"><label for="cf-aud">Dirigido a</label><textarea id="cf-aud" name="audience" maxlength="1000">${esc(c.audience || '')}</textarea></div>
-          <div class="field full"><label for="cf-req">Requisitos <span class="muted">(uno por línea)</span></label><textarea id="cf-req" name="requirements">${esc(c.requirements.join('\n'))}</textarea></div>
-          <div class="field full"><label for="cf-mod">Temario: módulos <span class="muted">(uno por línea, en orden)</span></label><textarea id="cf-mod" name="modules" rows="8">${esc(c.modules.map(m => m.title).join('\n'))}</textarea></div>
-          <p class="full muted small">El nuevo precio aplica solo a matrículas nuevas. Por ahora, la página pública del portal muestra su propio texto (se conectará a estos datos más adelante); el temario editado aquí se ve en el campus.</p>
-          <div class="full"><button class="btn btn-primary" type="submit">Guardar curso</button></div>
+          <div class="field full"><label for="cf-aud">¿A quién va dirigido?</label><textarea id="cf-aud" name="audience" maxlength="1000">${esc(c.audience || '')}</textarea></div>
+          <div class="field full"><label for="cf-req">Requisitos <span class="muted">(uno por línea)</span></label><textarea id="cf-req" name="requirements">${esc((c.requirements || []).join('\n'))}</textarea></div>
+          <div class="field full"><label for="cf-mod">Temario <span class="muted">(un módulo por línea, en orden)</span></label><textarea id="cf-mod" name="modules" rows="7">${esc((c.modules || []).map(m => m.title || m).join('\n'))}</textarea></div>
+
+          <h4 class="full form-section">Duración <span class="muted small">— lo que dejes vacío se ve como “Por confirmar”</span></h4>
+          <div class="field"><label for="cf-hours">Horas totales *</label><input id="cf-hours" name="totalHours" type="number" min="1" max="500" value="${num(c.totalHours)}" required></div>
+          <div class="field"><label for="cf-dur">Duración <span class="muted">(ej. 8 semanas, 2.5 meses)</span></label><input id="cf-dur" name="durationLabel" maxlength="40" value="${esc(c.durationLabel || '')}"></div>
+          <div class="field"><label for="cf-sess">Número de sesiones</label><input id="cf-sess" name="sessions" type="number" min="1" max="200" value="${num(c.sessions)}"></div>
+          <div class="field"><label for="cf-sessh">Horas por sesión</label><input id="cf-sessh" name="sessionHours" type="number" min="0.5" max="12" step="0.5" value="${num(c.sessionHours)}"></div>
+          <div class="field"><label for="cf-week">Sesiones por semana</label><input id="cf-week" name="perWeek" type="number" min="1" max="7" value="${num(c.perWeek)}"></div>
+
+          <h4 class="full form-section">Precio y facilidades de pago</h4>
+          <div class="field"><label for="cf-price">Precio a pagar (S/) *</label><input id="cf-price" name="price" inputmode="decimal" value="${fmtSoles(c.priceCents)}" required></div>
+          <div class="field"><label for="cf-regular">Precio regular (S/) <span class="muted">(si hay descuento)</span></label><input id="cf-regular" name="regular" inputmode="decimal" value="${fmtSoles(c.regularPriceCents)}"></div>
+          <div class="field"><label for="cf-disc">Descuento % <span class="muted">(vacío = se calcula)</span></label><input id="cf-disc" name="discountLabel" inputmode="decimal" maxlength="5" value="${esc(c.discountLabel || '')}" placeholder=""><small class="muted" id="cf-disc-hint"></small></div>
+          <div class="field full"><label>Facilidades <span class="muted">(además del pago completo; cada una debe sumar el precio a pagar)</span></label>
+            <div id="plans">${(c.paymentPlans || []).map(planRow).join('')}</div>
+            <button class="btn btn-ghost btn-xs" type="button" id="add-plan"><i class="fa-solid fa-plus" aria-hidden="true"></i> Agregar facilidad</button></div>
+
+          <h4 class="full form-section">Publicación</h4>
+          <div class="field"><label for="cf-status">Estado</label><select id="cf-status" name="status">${Object.entries(COURSE_STATUS).map(([v, [l]]) => `<option value="${v}" ${v === c.status ? 'selected' : ''}>${l}${v === 'PUBLISHED' ? ' (visible en la web)' : ''}</option>`).join('')}</select></div>
+          <div class="field"><label for="cf-order">Orden en el catálogo <span class="muted">(menor = primero)</span></label><input id="cf-order" name="sortOrder" type="number" min="0" max="10000" value="${num(c.sortOrder)}"></div>
+          <p class="full muted small">El precio nuevo aplica solo a matrículas nuevas; las existentes conservan el suyo.</p>
+          <div class="full"><button class="btn btn-primary" type="submit">${isNew ? 'Crear curso' : 'Guardar cambios'}</button></div>
           <div class="alert full" id="course-msg" hidden></div>
-        </form>`;
+        </form>
+
+        ${isNew ? '<p class="muted small">Podrás subir la imagen después de crear el curso.</p>' : `
+        <section class="panel-card course-image-card" id="course-image">
+          <h3><i class="fa-solid fa-image" aria-hidden="true"></i> Imagen del curso</h3>
+          <div class="course-image-layout">
+            <div class="course-image-preview" id="ci-preview">${c.image
+              ? `<img src="${esc(imgSrc(c.image.url))}" alt="${esc(c.image.alt || '')}">`
+              : '<span class="muted small">Sin imagen: la web muestra el ícono del curso.</span>'}</div>
+            <div>
+              <ul class="image-rules small">
+                <li><strong>Formato:</strong> JPG, PNG o WebP</li>
+                <li><strong>Tamaño recomendado:</strong> ${esc(R.recommended)}, horizontal</li>
+                <li><strong>Mínimo:</strong> ${R.minWidth} × ${R.minHeight} px · <strong>Peso máximo:</strong> 2 MB</li>
+                <li>Se recorta al centro para encajar en 16:9: deja el motivo principal al medio y evita texto en los bordes.</li>
+              </ul>
+              ${c.image ? `<p class="muted small">Actual: ${c.image.width} × ${c.image.height} px · ${(c.image.size / 1024).toFixed(0)} KB · ${esc(c.image.mime.replace('image/', '').toUpperCase())}</p>` : ''}
+              <form id="ci-form" class="form-grid" novalidate>
+                <div class="field full"><label for="ci-file">Archivo</label><input id="ci-file" name="image" type="file" accept="image/jpeg,image/png,image/webp" required><small class="muted" id="ci-info"></small></div>
+                <div class="field full"><label for="ci-alt">Descripción de la imagen <span class="muted">(accesibilidad; ej. “Niños programando en Scratch”)</span></label><input id="ci-alt" name="alt" maxlength="160" value="${esc(c.image?.alt || '')}"></div>
+                <div class="full"><button class="btn btn-primary btn-sm" type="submit">Subir imagen</button>
+                  ${c.image ? '<button class="btn btn-ghost btn-sm btn-danger-ghost" type="button" id="ci-remove">Quitar imagen</button>' : ''}</div>
+                <div class="alert full" id="ci-msg" hidden></div>
+              </form>
+            </div>
+          </div>
+        </section>`}`;
+
       const f = $('#course-form');
       $('#close-course').addEventListener('click', () => { holder.innerHTML = ''; });
+      $('#cf-icon').addEventListener('change', e => { $('#cf-icon-preview').className = e.target.value; });
+
+      // Facilidades: alta/baja de filas y verificación de la suma en vivo.
+      const plansBox = $('#plans');
+      const refreshPlans = () => {
+        const price = toCents(f.price.value.trim()) ?? 0;
+        plansBox.querySelectorAll('[data-plan]').forEach(row => {
+          const reserva = row.querySelector('[data-plan-kind]').value === 'reserva';
+          row.querySelector('.plan-deposit').hidden = !reserva;
+          const dep = reserva ? (toCents(row.querySelector('[data-plan-deposit]').value.trim()) ?? 0) : 0;
+          const total = dep + Number(row.querySelector('[data-plan-n]').value || 0) * (toCents(row.querySelector('[data-plan-amount]').value.trim()) ?? 0);
+          const ok = total === price && price > 0;
+          const sum = row.querySelector('[data-plan-sum]');
+          sum.textContent = `Suma ${soles(total)} ${ok ? '✓' : `≠ ${soles(price)}`}`;
+          sum.className = `plan-sum small ${ok ? 'text-success' : 'text-danger'}`;
+        });
+        const reg = toCents(f.regular.value.trim());
+        $('#cf-disc-hint').textContent = reg && price && reg > price && !f.discountLabel.value.trim()
+          ? `Se mostrará ${Math.round((1 - price / reg) * 100)}% de descuento` : '';
+      };
+      $('#add-plan').addEventListener('click', () => { plansBox.insertAdjacentHTML('beforeend', planRow({ n: 2 })); refreshPlans(); });
+      plansBox.addEventListener('click', e => { if (e.target.closest('[data-plan-remove]')) { e.target.closest('[data-plan]').remove(); refreshPlans(); } });
+      plansBox.addEventListener('input', refreshPlans);
+      plansBox.addEventListener('change', refreshPlans);
+      [f.price, f.regular, f.discountLabel].forEach(i => i.addEventListener('input', refreshPlans));
+      refreshPlans();
+
       f.addEventListener('submit', async e => {
         e.preventDefault();
         if (!f.reportValidity()) return;
+        const msg = $('#course-msg');
         const priceCents = toCents(f.price.value.trim());
-        if (priceCents === undefined) return showMsg($('#course-msg'), 'danger', 'Precio inválido.');
+        if (priceCents === undefined) return showMsg(msg, 'danger', 'Precio a pagar inválido.');
+        const regularRaw = f.regular.value.trim();
+        const regularPriceCents = regularRaw ? toCents(regularRaw) : null;
+        if (regularRaw && regularPriceCents === undefined) return showMsg(msg, 'danger', 'Precio regular inválido.');
+        const plans = [...plansBox.querySelectorAll('[data-plan]')].map(row => {
+          const reserva = row.querySelector('[data-plan-kind]').value === 'reserva';
+          return {
+            n: Number(row.querySelector('[data-plan-n]').value),
+            amountCents: toCents(row.querySelector('[data-plan-amount]').value.trim()),
+            ...(reserva ? { depositCents: toCents(row.querySelector('[data-plan-deposit]').value.trim()) } : {})
+          };
+        });
+        if (plans.some(p => !p.n || !p.amountCents || ('depositCents' in p && !p.depositCents))) return showMsg(msg, 'danger', 'Completa todos los montos de las facilidades.');
         const lines = v => v.split('\n').map(s => s.trim()).filter(Boolean);
+        const optNum = v => (v.trim() === '' ? null : Number(v));
+        const body = {
+          name: f.name.value.trim(), line: f.line.value, area: f.area.value, level: optNum(f.level.value), tool: f.tool.value.trim() || null,
+          icon: f.icon.value, tag: f.tag.value.trim() || null,
+          summary: f.summary.value.trim(), description: f.description.value.trim() || null, objective: f.objective.value.trim() || null,
+          audience: f.audience.value.trim() || null, requirements: lines(f.requirements.value), modules: lines(f.modules.value),
+          totalHours: Number(f.totalHours.value), durationLabel: f.durationLabel.value.trim() || null,
+          sessions: optNum(f.sessions.value), sessionHours: optNum(f.sessionHours.value), perWeek: optNum(f.perWeek.value),
+          priceCents, regularPriceCents, discountLabel: f.discountLabel.value.trim() || null, paymentPlans: plans,
+          status: f.status.value, sortOrder: Number(f.sortOrder.value || 100)
+        };
         setBusy(f, true);
         try {
-          await api(`/admin/courses/${id}`, {
-            method: 'PATCH',
-            body: {
-              name: f.name.value.trim(), priceCents, totalHours: Number(f.totalHours.value), status: f.status.value, summary: f.summary.value.trim(),
-              objective: f.objective.value, audience: f.audience.value,
-              requirements: lines(f.requirements.value), modules: lines(f.modules.value)
-            }
-          });
-          showMsg($('#course-msg'), 'success', 'Curso guardado.');
-          loadCourses();
-        } catch (err) { showMsg($('#course-msg'), 'danger', esc(err.message)); }
+          const saved = isNew
+            ? await api('/admin/courses', { method: 'POST', body })
+            : await api(`/admin/courses/${id}`, { method: 'PATCH', body });
+          loadCourses(canDelete);
+          if (isNew) { await editCourse(saved.id, canDelete); showMsg($('#course-msg'), 'success', 'Curso creado. Ahora puedes subir su imagen.'); return; }
+          showMsg(msg, 'success', saved.status === 'PUBLISHED' ? 'Cambios guardados y publicados en la web.' : 'Cambios guardados (el curso no está publicado).');
+        } catch (err) { showMsg(msg, 'danger', esc(err.message)); }
         finally { setBusy(f, false); }
       });
+
+      // Imagen: validación en el navegador (formato, peso, medidas) antes de subir.
+      const ci = $('#ci-form');
+      if (ci) {
+        const file = $('#ci-file'), info = $('#ci-info');
+        let dims = null;
+        file.addEventListener('change', () => {
+          dims = null; info.textContent = '';
+          const fl = file.files[0];
+          if (!fl) return;
+          const url = URL.createObjectURL(fl);
+          const im = new Image();
+          im.onload = () => {
+            dims = { w: im.naturalWidth, h: im.naturalHeight };
+            const ratio = dims.w / dims.h;
+            const issues = [];
+            if (!R.formats.includes(fl.type)) issues.push('formato no admitido');
+            if (fl.size > R.maxBytes) issues.push(`pesa ${(fl.size / 1024 / 1024).toFixed(1)} MB (máx. 2 MB)`);
+            if (dims.w < R.minWidth || dims.h < R.minHeight) issues.push(`es menor que ${R.minWidth} × ${R.minHeight} px`);
+            if (ratio < R.minRatio || ratio > R.maxRatio) issues.push('no es horizontal 16:9');
+            info.textContent = `${dims.w} × ${dims.h} px · ${(fl.size / 1024).toFixed(0)} KB${issues.length ? ` — ${issues.join(', ')}` : ' — ✓ lista para subir'}`;
+            info.className = issues.length ? 'small text-danger' : 'small text-success';
+            $('#ci-preview').innerHTML = `<img src="${url}" alt="">`;
+          };
+          im.onerror = () => { info.textContent = 'No se pudo leer la imagen.'; info.className = 'small text-danger'; };
+          im.src = url;
+        });
+        ci.addEventListener('submit', async e => {
+          e.preventDefault();
+          const m = $('#ci-msg');
+          const fl = file.files[0];
+          if (!fl) return showMsg(m, 'danger', 'Elige una imagen.');
+          if (info.classList.contains('text-danger')) return showMsg(m, 'danger', 'Revisa la imagen: ' + esc(info.textContent));
+          const fd = new FormData();
+          fd.append('image', fl);
+          fd.append('alt', $('#ci-alt').value.trim());
+          setBusy(ci, true);
+          try {
+            await api(`/admin/courses/${id}/image`, { method: 'PUT', body: fd });
+            await editCourse(id, canDelete);
+            loadCourses(canDelete);
+            showMsg($('#ci-msg'), 'success', 'Imagen guardada.');
+          } catch (err) { showMsg(m, 'danger', esc(err.message)); }
+          finally { setBusy(ci, false); }
+        });
+        const rm = $('#ci-remove');
+        if (rm) rm.addEventListener('click', async () => {
+          if (!confirm('¿Quitar la imagen? La web volverá a mostrar el ícono del curso.')) return;
+          try { await api(`/admin/courses/${id}/image`, { method: 'DELETE' }); await editCourse(id, canDelete); loadCourses(canDelete); }
+          catch (err) { showMsg($('#ci-msg'), 'danger', esc(err.message)); }
+        });
+      }
       holder.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (err) { holder.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
   }

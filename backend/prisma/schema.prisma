@@ -30,6 +30,7 @@ enum Role {
   TEACHER
   STUDENT
   GUARDIAN
+  CONTENT_EDITOR
 }
 
 enum IdentityProvider {
@@ -332,14 +333,44 @@ model Course {
   currency     String       @default("PEN") @db.Char(3)
   totalHours   Int          @default(32) @map("total_hours")
   status       CourseStatus @default(DRAFT)
+
+  // Ficha pública (portal). null = "por confirmar".
+  area              String  @default("programacion") // programacion | ia | ciberseguridad | kids
+  icon              String  @default("fa-solid fa-book")
+  tag               String?
+  durationLabel     String? @map("duration_label") // p. ej. "8 semanas", "2.5 meses"
+  sessions          Int?
+  sessionHours      Float?  @map("session_hours")
+  perWeek           Int?    @map("per_week")
+  regularPriceCents Int?    @map("regular_price_cents") // precio de lista (si hay descuento)
+  discountLabel     String? @map("discount_label") // % a mostrar tal cual (si no, se calcula)
+  /// Facilidades: [{ n, amountCents }] cuotas · [{ depositCents, n, amountCents }] reserva + cuotas
+  paymentPlans      Json    @default("[]") @map("payment_plans")
+  sortOrder         Int     @default(100) @map("sort_order")
   createdAt    DateTime     @default(now()) @map("created_at")
   updatedAt    DateTime     @updatedAt @map("updated_at")
   deletedAt    DateTime?    @map("deleted_at")
 
   modules CourseModule[]
   groups  AcademicGroup[]
+  image   CourseImage?
 
   @@map("courses")
+}
+
+/// Imagen del curso para el portal (pocas y livianas: se guardan en la BD y se respaldan con ella).
+model CourseImage {
+  courseId  String   @id @map("course_id") @db.Uuid
+  mime      String
+  data      Bytes
+  width     Int
+  height    Int
+  size      Int
+  alt       String?
+  updatedAt DateTime @updatedAt @map("updated_at")
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("course_images")
 }
 
 model CourseModule {

@@ -90,12 +90,22 @@ const PRICE_CENTS: Record<string, number> = {
   'young-developers': 50000,
 };
 
+/** Ficha pública (portal): área, ícono, etiqueta, duración, precio regular y facilidades. */
+const PORTAL: Record<string, Record<string, unknown>> = {
+  python: { area: 'programacion', icon: 'fa-brands fa-python', tag: 'Programación', durationLabel: '2.5 meses', sessions: null, sessionHours: null, perWeek: null, regularPriceCents: 55000, discountLabel: '23.64', paymentPlans: [{ n: 2, amountCents: 21000 }], sortOrder: 10 },
+  'fundamento-de-ia': { area: 'ia', icon: 'fa-solid fa-brain', tag: 'Inteligencia Artificial', durationLabel: null, sessions: 11, sessionHours: null, perWeek: null, regularPriceCents: 54900, discountLabel: '23', paymentPlans: [{ n: 2, amountCents: 21000 }], sortOrder: 20 },
+  ciberseguridad: { area: 'ciberseguridad', icon: 'fa-solid fa-shield-halved', tag: 'Ciberseguridad', durationLabel: '8 semanas', sessions: 16, sessionHours: 2, perWeek: 2, regularPriceCents: null, discountLabel: null, paymentPlans: [], sortOrder: 30 },
+  'coding-explorers': { area: 'kids', icon: 'fa-solid fa-puzzle-piece', tag: 'Kids & Teens · Nivel 1', durationLabel: '8 semanas', sessions: 16, sessionHours: 2, perWeek: 2, regularPriceCents: 60000, discountLabel: null, paymentPlans: [{ n: 2, amountCents: 24000 }, { depositCents: 10000, n: 2, amountCents: 19000 }], sortOrder: 40 },
+  'game-creators': { area: 'kids', icon: 'fa-solid fa-gamepad', tag: 'Kids & Teens · Nivel 2', durationLabel: '8 semanas', sessions: 16, sessionHours: 2, perWeek: 2, regularPriceCents: 60000, discountLabel: null, paymentPlans: [{ n: 2, amountCents: 24000 }, { depositCents: 10000, n: 2, amountCents: 19000 }], sortOrder: 50 },
+  'young-developers': { area: 'kids', icon: 'fa-solid fa-rocket', tag: 'Kids & Teens · Nivel 3', durationLabel: '8 semanas', sessions: 16, sessionHours: 2, perWeek: 2, regularPriceCents: 65000, discountLabel: null, paymentPlans: [{ n: 2, amountCents: 25000 }, { depositCents: 10000, n: 2, amountCents: 20000 }], sortOrder: 60 },
+};
+
 async function seedCourses() {
   for (const c of COURSES) {
     const data = {
       name: c.name, line: c.line, level: c.level ?? null, tool: c.tool ?? null,
       summary: c.summary, objective: c.objective, audience: c.audience, requirements: c.requirements,
-      priceCents: PRICE_CENTS[c.slug] ?? 65000, currency: 'PEN', totalHours: c.slug === 'python' ? 60 : 32, status: 'PUBLISHED' as const,
+      priceCents: PRICE_CENTS[c.slug] ?? 65000, currency: 'PEN', totalHours: c.slug === 'python' ? 60 : 32, ...(PORTAL[c.slug] ?? {}), status: 'PUBLISHED' as const,
     };
     const course = await prisma.course.upsert({ where: { slug: c.slug }, create: { slug: c.slug, ...data }, update: data });
     await prisma.courseModule.deleteMany({ where: { courseId: course.id } });

@@ -53,8 +53,11 @@ try {
   # Las migraciones las aplica la API al arrancar (prisma migrate deploy en Linux). Desde Windows,
   # el motor de migraciones de Prisma falla de forma intermitente (P1001) contra Azure.
   Write-Host 'Reiniciando la API para que aplique las migraciones...' -ForegroundColor Cyan
-  $rev = Invoke-Az containerapp revision list -g $ResourceGroup -n emcacad-api --query "[?properties.active].name | [0]" -o tsv
-  Invoke-Az containerapp revision restart -g $ResourceGroup -n emcacad-api --revision $rev -o none
+  # Entorno "Express": no admite 'revision restart'. Cambiar una variable crea una revisión nueva,
+  # que al arrancar aplica las migraciones.
+  Invoke-Az containerapp update -g $ResourceGroup -n emcacad-api --set-env-vars "RESET_AT=$(Get-Date -Format yyyyMMddHHmmss)" -o none
+  # Con escala a cero, una petición despierta la réplica.
+  try { Invoke-WebRequest "https://$(Invoke-Az containerapp show -g $ResourceGroup -n emcacad-api --query properties.configuration.ingress.fqdn -o tsv)/health" -UseBasicParsing -TimeoutSec 120 | Out-Null } catch { }
   $expected = @(Get-ChildItem (Join-Path $root 'backend\prisma\migrations') -Directory).Count
   $applied = 0
   for ($i = 0; $i -lt 40 -and $applied -lt $expected; $i++) {

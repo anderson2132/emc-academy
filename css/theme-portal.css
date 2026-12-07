@@ -1,0 +1,110 @@
+/* =========================================================
+   EMC Academy — Tema del portal público (opción B: azul EMC + violeta/magenta)
+   Se carga SOLO en las páginas públicas, después de styles.css.
+   El campus (campus/*.html) no lo carga y mantiene su paleta.
+   Paleta: fondo casi negro con tinte azul; azul EMC como color principal;
+   violeta y magenta en brillos y degradados (referencia de color, no de marca).
+========================================================= */
+:root {
+  --bg: #0e0f17;
+  --bg-alt: #131420;
+  --surface: #191a28;
+  --surface-2: #222336;
+  --border: #2f3048;
+
+  --text: #f4f5fb;
+  --text-dim: #aeb0c8;
+  --text-faint: #8a8ca8;
+
+  --navy: #141a3d;
+  --blue: #3b6bff;          /* azul EMC */
+  --blue-light: #7c8cff;
+  --violet: #8b5cf6;
+  --magenta: #d946ef;
+  --pink: #f472b6;
+  --cyan: #c084fc;          /* acento (antes cian): lila */
+
+  --grad: linear-gradient(135deg, #3b6bff, #8b5cf6);
+  --grad-brand: linear-gradient(135deg, #2b3fd6, #5b21b6 60%, #831843);
+  --grad-cyan: linear-gradient(90deg, #60a5fa, #a78bfa 50%, #f472b6);
+  --glow-violet: rgba(124, 58, 237, .42);
+  --glow-blue: rgba(59, 107, 255, .22);
+  --glow-pink: rgba(219, 39, 119, .16);
+}
+
+/* Cabecera: vidrio oscuro + línea de degradado */
+.site-header { background: rgba(14, 15, 23, .78); }
+.site-header.scrolled { background: rgba(14, 15, 23, .94); }
+.site-header::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6, #ec4899); opacity: .7;
+}
+
+/* Botones */
+.btn-primary { box-shadow: 0 10px 30px -10px rgba(99, 102, 241, .6); }
+.btn-primary:hover { box-shadow: 0 14px 34px -10px rgba(139, 92, 246, .75); }
+.btn-ghost { border-color: #3a3b58; }
+.btn-ghost:hover { border-color: var(--violet); }
+
+/* Portada: brillo violeta arriba, azul a la derecha, magenta a la izquierda */
+.hero {
+  background:
+    radial-gradient(55% 60% at 50% 0%, var(--glow-violet), transparent 70%),
+    radial-gradient(30% 40% at 92% 25%, var(--glow-blue), transparent 70%),
+    radial-gradient(30% 40% at 8% 30%, var(--glow-pink), transparent 70%);
+}
+.hero::before, .hero::after { display: none; }
+
+/* Logo de la portada: tarjeta de vidrio con el logo blanco y halo */
+.hero-logo-card {
+  position: relative; width: 100%; max-width: 380px; aspect-ratio: 1; border-radius: 28px;
+  display: grid; place-items: center; overflow: hidden;
+  background:
+    radial-gradient(70% 70% at 50% 35%, rgba(139, 92, 246, .35), transparent 70%),
+    radial-gradient(60% 60% at 80% 90%, rgba(219, 39, 119, .22), transparent 70%),
+    linear-gradient(160deg, #1b1d33, #121322);
+  border: 1px solid rgba(167, 139, 250, .28);
+  box-shadow: 0 40px 80px -30px rgba(124, 58, 237, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.hero-logo { align-items: center; gap: 10px; filter: drop-shadow(0 10px 28px rgba(59, 107, 255, .45)); }
+.hero-logo .logo-mark { gap: 6px; }
+.hero-logo .logo-mark img { height: 92px; width: auto; max-width: none; border: 0; border-radius: 0; box-shadow: none; }
+.hero-logo .logo-arrows { width: 58px; height: 58px; margin-top: -18px; }
+.hero-logo .logo-text { font-size: 1.15rem; letter-spacing: .62em; padding-left: .62em; color: #c7c9ff; }
+.floating-card { background: rgba(25, 26, 40, .9); border-color: #34355a; }
+.floating-card i { color: var(--cyan); }
+
+/* Tarjetas de categoría y cursos */
+.category-card:hover { border-color: rgba(167, 139, 250, .55); box-shadow: var(--shadow), 0 0 18px rgba(139, 92, 246, .22); }
+.course-card:hover { border-color: rgba(167, 139, 250, .6); }
+.area-programacion .course-visual, .upcoming-icon.area-programacion { background: linear-gradient(135deg, #3b6bff, #1e1b4b); }
+.area-ia .course-visual, .upcoming-icon.area-ia { background: linear-gradient(135deg, #8b5cf6, #2e1065); }
+.area-ciberseguridad .course-visual, .upcoming-icon.area-ciberseguridad { background: linear-gradient(135deg, #312e81, #0e0f17); }
+.area-kids .course-visual, .upcoming-icon.area-kids { background: linear-gradient(135deg, #d946ef, #3b6bff); }
+.course-visual.has-image::after { background: linear-gradient(180deg, transparent 55%, rgba(14, 15, 23, .5)); }
+.level-pill { background: rgba(14, 15, 23, .7); }
+
+/* Kids & Teens */
+.kids-band {
+  background: linear-gradient(135deg, rgba(217, 70, 239, .12), rgba(59, 107, 255, .16)), var(--surface);
+  border-color: rgba(192, 132, 252, .3);
+}
+.kids-step { background: rgba(14, 15, 23, .6); }
+
+/* Banda de llamado a la acción */
+.cta-band::before { background: radial-gradient(circle, rgba(236, 72, 153, .3), transparent 65%); }
+
+/* Páginas internas y ficha del curso */
+.page-hero {
+  background:
+    radial-gradient(50% 80% at 85% 0%, rgba(124, 58, 237, .26), transparent 70%),
+    radial-gradient(35% 60% at 10% 0%, rgba(59, 107, 255, .14), transparent 70%),
+    var(--bg-alt);
+}
+.program-hero-icon { box-shadow: 0 20px 40px -15px rgba(139, 92, 246, .6); }
+.program-hero.area-kids .program-hero-icon { background: linear-gradient(135deg, #d946ef, #3b6bff); }
+
+/* Foco visible con el acento */
+a:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--cyan); outline-offset: 2px;
+}

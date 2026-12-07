@@ -78,10 +78,10 @@ export class AdminAccountsController {
     return this.accounts.reactivate(admin, id, dto.reason, req.ip);
   }
 
-  /** Elimina definitivamente una cuenta con el correo sin verificar. */
+  /** Elimina una cuenta: borrado total si nunca verificó su correo; si no, eliminación lógica. */
   @HttpCode(200)
-  @Post('users/:id/delete-unverified')
-  deleteUnverified(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto, @Req() req: Request) {
-    return this.accounts.deleteUnverified(admin, id, dto.reason, req.ip);
+  @Post('users/:id/delete')
+  deleteUser(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto, @Req() req: Request) {
+    return this.accounts.deleteUser(admin, id, dto.reason, req.ip);
   }
 }

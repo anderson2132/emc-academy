@@ -8,6 +8,7 @@ import type { AuthUser } from '../../common/auth/auth-user';
 import type { RequestStatus, Role, UserStatus } from '../../generated/prisma/enums';
 import type { CreateAccountRequestDto } from './dto';
 import { decideRoleChange, ROLE_CHANGE_MESSAGES } from '../../common/access/role-change.policy';
+import { ADMIN_ACTION_MESSAGES, checkDelete, checkSuspend, deletionMode, reactivatedStatus, type AccountSnapshot, type AdminActionError } from '../../common/access/account-admin.policy';
 
 const ROLE_LABEL = { STUDENT: 'alumno', GUARDIAN: 'apoderado', TEACHER: 'docente', ADMIN: 'administrador' } as const;
 
@@ -184,58 +185,89 @@ export class AccountsService {
   }
 
   async suspend(admin: AuthUser, userId: string, reason: string, ip?: string) {
-    if (userId === admin.id) throw new BadRequestException('No puedes suspender tu propia cuenta.');
-    const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
-    if (!user) throw new NotFoundException();
-    if (user.status !== 'ACTIVE') throw new BadRequestException('Solo se pueden suspender cuentas activas.');
+    const { user, snap } = await this.loadForAdminAction(userId);
+    this.assertAllowed(checkSuspend(admin.id, snap, await this.countActiveAdmins()));
 
     await this.prisma.user.update({ where: { id: userId }, data: { status: 'SUSPENDED' } });
     await this.auth.revokeAllSessions(userId);
-    await this.audit.log({ actorId: admin.id, action: 'user.suspend', entity: 'user', entityId: userId, after: { reason }, ip });
+    await this.audit.log({ actorId: admin.id, action: 'user.suspend', entity: 'user', entityId: userId, before: { status: user.status }, after: { reason }, ip });
     return { ok: true };
   }
 
   async reactivate(admin: AuthUser, userId: string, reason: string, ip?: string) {
-    const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
-    if (!user) throw new NotFoundException();
-    if (user.status !== 'SUSPENDED') throw new BadRequestException('La cuenta no está suspendida.');
+    const { snap } = await this.loadForAdminAction(userId);
+    if (snap.status !== 'SUSPENDED') throw new BadRequestException(ADMIN_ACTION_MESSAGES.NOT_SUSPENDED);
 
-    await this.prisma.user.update({ where: { id: userId }, data: { status: 'ACTIVE' } });
-    await this.audit.log({ actorId: admin.id, action: 'user.reactivate', entity: 'user', entityId: userId, after: { reason }, ip });
-    return { ok: true };
+    const status = reactivatedStatus(snap);
+    await this.prisma.user.update({ where: { id: userId }, data: { status } });
+    await this.audit.log({ actorId: admin.id, action: 'user.reactivate', entity: 'user', entityId: userId, after: { reason, status }, ip });
+    return { ok: true, status };
   }
 
   /**
-   * Elimina DEFINITIVAMENTE una cuenta que nunca verificó su correo (registro abandonado o
-   * con correo equivocado). No tiene matrículas ni pagos; sus tokens, sesiones y solicitudes
-   * se borran en cascada. El correo queda libre para registrarse otra vez.
+   * Elimina una cuenta (solo administradores).
+   * - Nunca verificó su correo → se borra del todo (tokens, sesiones y solicitudes en cascada).
+   * - Se usó → eliminación lógica: se quitan correo, usuario, contraseña, ingresos con
+   *   Google/Microsoft, sesiones y roles; se conservan el nombre y el historial (matrículas,
+   *   pagos, asistencia, auditoría). En ambos casos el correo queda libre para registrarse.
    */
-  async deleteUnverified(admin: AuthUser, userId: string, reason: string, ip?: string) {
-    if (userId === admin.id) throw new BadRequestException('No puedes eliminar tu propia cuenta.');
-    const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null } });
-    if (!user) throw new NotFoundException();
-    if (user.emailVerifiedAt || user.status !== 'PENDING_VERIFICATION') {
-      throw new BadRequestException({ code: 'NOT_UNVERIFIED', message: 'Solo se pueden eliminar cuentas con el correo sin verificar.' });
+  async deleteUser(admin: AuthUser, userId: string, reason: string, ip?: string) {
+    const { user, snap } = await this.loadForAdminAction(userId);
+    this.assertAllowed(checkDelete(admin.id, snap, await this.countActiveAdmins()));
+
+    let mode = deletionMode(snap);
+    if (mode === 'HARD') {
+      try {
+        await this.prisma.user.delete({ where: { id: userId } });
+      } catch (err) {
+        if ((err as { code?: string }).code !== 'P2003') throw err;
+        mode = 'SOFT'; // tenía algo asociado: se conserva como eliminación lógica
+      }
+    }
+    if (mode === 'SOFT') {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.userIdentity.deleteMany({ where: { userId } });
+        await tx.emailToken.deleteMany({ where: { userId } });
+        await tx.userRole.deleteMany({ where: { userId } });
+        await tx.user.update({
+          where: { id: userId },
+          data: { deletedAt: new Date(), status: 'SUSPENDED', email: null, username: null, passwordHash: null, failedLoginCount: 0, lockedUntil: null },
+        });
+      });
+      await this.auth.revokeAllSessions(userId);
     }
 
-    try {
-      await this.prisma.user.delete({ where: { id: userId } });
-    } catch (err) {
-      if ((err as { code?: string }).code === 'P2003') {
-        throw new ConflictException({ code: 'HAS_RELATED_DATA', message: 'La cuenta tiene datos asociados (por ejemplo, un vínculo de apoderado). Suspéndela en lugar de eliminarla.' });
-      }
-      throw err;
-    }
     await this.audit.log({
       actorId: admin.id,
-      action: 'user.delete_unverified',
+      action: mode === 'HARD' ? 'user.delete' : 'user.soft_delete',
       entity: 'user',
       entityId: userId,
-      before: { email: user.email, fullName: user.fullName, createdAt: user.createdAt.toISOString() },
-      after: { reason },
+      before: { email: user.email, fullName: user.fullName, status: user.status, roles: user.roles.map((r) => r.role), createdAt: user.createdAt.toISOString() },
+      after: { reason, mode },
       ip,
     });
-    return { ok: true };
+    return { ok: true, mode };
+  }
+
+  private async loadForAdminAction(userId: string) {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, deletedAt: null }, include: { roles: { select: { role: true } } } });
+    if (!user) throw new NotFoundException();
+    const snap: AccountSnapshot = {
+      id: user.id,
+      status: user.status,
+      emailVerified: !!user.emailVerifiedAt,
+      roleCount: user.roles.length,
+      isAdmin: user.roles.some((r) => r.role === 'ADMIN'),
+    };
+    return { user, snap };
+  }
+
+  private countActiveAdmins() {
+    return this.prisma.user.count({ where: { status: 'ACTIVE', deletedAt: null, roles: { some: { role: 'ADMIN' } } } });
+  }
+
+  private assertAllowed(error: AdminActionError | null) {
+    if (error) throw new BadRequestException({ code: error, message: ADMIN_ACTION_MESSAGES[error] });
   }
 
   // ───────────── Internos ─────────────

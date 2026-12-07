@@ -1,0 +1,146 @@
+<#
+  EMC Academy — despliegue en Azure.
+
+  Uso (desde la raíz del repo, con `az login` hecho en la cuenta del proyecto):
+    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1             # infraestructura + API (portal y campus incluidos)
+    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only infra # solo infraestructura
+    powershell -ExecutionPolicy Bypass -File infra\deploy.ps1 -Only api   # solo nueva imagen de la API
+
+  Secretos: infra\.env.azure (ignorado por git). Si no existe se crea con una
+  contraseña de BD y un secreto JWT nuevos; Google/Microsoft se copian de backend\.env.
+#>
+param(
+  [ValidateSet('all', 'infra', 'api')] [string]$Only = 'all',
+  [string]$ResourceGroup = 'rg-emc-academy',
+  [string]$Location = 'northcentralus',
+  [int]$MinReplicas = 0
+)
+$ErrorActionPreference = 'Stop'
+$root = Split-Path $PSScriptRoot -Parent
+$secretsFile = Join-Path $PSScriptRoot '.env.azure'
+
+function Invoke-Az {
+  $out = & az @args
+  if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') falló (código $LASTEXITCODE)" }
+  return $out
+}
+
+function Read-EnvFile([string]$path) {
+  $map = @{}
+  if (Test-Path $path) {
+    foreach ($line in Get-Content $path -Encoding UTF8) {
+      if ($line -match '^\s*([A-Z0-9_]+)\s*=\s*(.*)$') { $map[$Matches[1]] = $Matches[2].Trim().Trim('"') }
+    }
+  }
+  return $map
+}
+
+function New-RandomString([int]$length) {
+  $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'.ToCharArray()
+  $bytes = New-Object byte[] $length
+  [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  return -join ($bytes | ForEach-Object { $chars[$_ % $chars.Length] })
+}
+
+# ---------- 1. Secretos y datos de la cuenta (infra\.env.azure, ignorado por git) ----------
+# El repo es público: la cuenta, la suscripción y los secretos viven solo en ese archivo.
+$s = Read-EnvFile $secretsFile
+$backendEnv = Read-EnvFile (Join-Path $root 'backend\.env')
+$defaults = [ordered]@{
+  AZURE_EXPECTED_USER     = ''
+  AZURE_SUBSCRIPTION_ID   = ''
+  POSTGRES_ADMIN_PASSWORD = (New-RandomString 32)
+  JWT_ACCESS_SECRET       = (New-RandomString 72)
+  GOOGLE_CLIENT_ID        = "$($backendEnv['GOOGLE_CLIENT_ID'])"
+  GOOGLE_CLIENT_SECRET    = "$($backendEnv['GOOGLE_CLIENT_SECRET'])"
+  MICROSOFT_CLIENT_ID     = "$($backendEnv['MICROSOFT_CLIENT_ID'])"
+  MICROSOFT_CLIENT_SECRET = "$($backendEnv['MICROSOFT_CLIENT_SECRET'])"
+  MICROSOFT_TENANT        = 'common'
+  BUDGET_EMAIL            = ''
+}
+$missing = @($defaults.Keys | Where-Object { -not $s.ContainsKey($_) })
+if ($missing.Count) {
+  $add = @()
+  if (-not (Test-Path $secretsFile)) { $add += '# Secretos de Azure para EMC Academy - NO subir a git' }
+  foreach ($k in $missing) { $add += "$k=$($defaults[$k])" }
+  [System.IO.File]::AppendAllText($secretsFile, (($add -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding $false))
+  Write-Host "Agregado a ${secretsFile}: $($missing -join ', ')" -ForegroundColor Yellow
+  $s = Read-EnvFile $secretsFile
+}
+$ExpectedUser = $s['AZURE_EXPECTED_USER']
+$SubscriptionId = $s['AZURE_SUBSCRIPTION_ID']
+if (-not $ExpectedUser -or -not $SubscriptionId) {
+  throw "Completa AZURE_EXPECTED_USER, AZURE_SUBSCRIPTION_ID (y BUDGET_EMAIL) en $secretsFile y vuelve a ejecutar."
+}
+
+# ---------- 2. Cuenta correcta (NUNCA la de San Fernando) ----------
+$account = Invoke-Az account show -o json | ConvertFrom-Json
+$user = $account.user.name
+if ($user -match 'san-fernando') { throw "Cuenta activa $user es de San Fernando: NO se usa en EMC Academy. Ejecuta az login con $ExpectedUser." }
+if ($user -ne $ExpectedUser) { throw "Cuenta activa '$user'; se esperaba '$ExpectedUser'. Ejecuta: az login" }
+if ($account.id -ne $SubscriptionId) { throw "Suscripción activa $($account.id); ejecuta: az account set --subscription $SubscriptionId" }
+Write-Host "Cuenta: $user | Suscripción: $($account.name) ($($account.id))" -ForegroundColor Cyan
+
+# Extensiones de az (containerapp) sin preguntar.
+Invoke-Az config set extension.use_dynamic_install=yes_without_prompt -o none 2>$null
+
+# ---------- 3. Infraestructura ----------
+Invoke-Az group create --name $ResourceGroup --location $Location --tags project=emc-academy -o none
+
+function Deploy-Infra([string]$image) {
+  $params = @{
+    '$schema'      = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#'
+    contentVersion = '1.0.0.0'
+    parameters     = @{
+      location              = @{ value = $Location }
+      postgresAdminPassword = @{ value = $s['POSTGRES_ADMIN_PASSWORD'] }
+      jwtAccessSecret       = @{ value = $s['JWT_ACCESS_SECRET'] }
+      googleClientId        = @{ value = "$($s['GOOGLE_CLIENT_ID'])" }
+      googleClientSecret    = @{ value = "$($s['GOOGLE_CLIENT_SECRET'])" }
+      microsoftClientId     = @{ value = "$($s['MICROSOFT_CLIENT_ID'])" }
+      microsoftClientSecret = @{ value = "$($s['MICROSOFT_CLIENT_SECRET'])" }
+      microsoftTenant       = @{ value = "$($s['MICROSOFT_TENANT'])" }
+      apiImage              = @{ value = $image }
+      apiMinReplicas        = @{ value = $MinReplicas }
+      budgetEmail           = @{ value = "$($s['BUDGET_EMAIL'])" }
+    }
+  }
+  # Archivo temporal fuera del repo: los secretos no pasan por la línea de comandos.
+  $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "emc-params-$([guid]::NewGuid()).json"
+  try {
+    [System.IO.File]::WriteAllText($tmp, ($params | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding $false))
+    $out = Invoke-Az deployment group create --resource-group $ResourceGroup --name emc-main `
+      --template-file (Join-Path $PSScriptRoot 'main.bicep') --parameters "@$tmp" --query properties.outputs -o json
+    return ($out | ConvertFrom-Json)
+  } finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
+}
+
+function Get-CurrentImage {
+  try { return (Invoke-Az containerapp show -g $ResourceGroup -n emcacad-api --query 'properties.template.containers[0].image' -o tsv) } catch { return '' }
+}
+
+$current = Get-CurrentImage
+if ($current -like '*quickstart*') { $current = '' }
+
+if ($Only -in 'all', 'infra') {
+  Write-Host 'Desplegando infraestructura (la primera vez tarda ~10 min)...' -ForegroundColor Cyan
+  $out = Deploy-Infra $current
+} else {
+  $out = (Invoke-Az deployment group show -g $ResourceGroup -n emc-main --query properties.outputs -o json) | ConvertFrom-Json
+}
+
+# ---------- 4. Imagen de la API ----------
+if ($Only -in 'all', 'api') {
+  Push-Location $root
+  try { $tag = (git rev-parse --short HEAD).Trim() } finally { Pop-Location }
+  $image = "$($out.acrLoginServer.value)/emc-api:$tag"
+  Write-Host "Construyendo $image en ACR..." -ForegroundColor Cyan
+  Invoke-Az acr build --registry $out.acrName.value --image "emc-api:$tag" --file (Join-Path $root 'backend\Dockerfile') $root -o none
+  Write-Host 'Actualizando la Container App...' -ForegroundColor Cyan
+  $out = Deploy-Infra $image
+}
+
+Write-Host ''
+Write-Host "Portal + campus + API : $($out.apiUrl.value)" -ForegroundColor Green
+Write-Host "Archivos (Blob)       : $($out.storageAccountName.value)" -ForegroundColor Green
+Write-Host "PostgreSQL   : $($out.postgresHost.value) / $($out.databaseName.value)" -ForegroundColor Green

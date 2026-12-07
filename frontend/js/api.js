@@ -18,10 +18,19 @@ if (IS_GITHUB_PAGES && location.pathname.includes('/campus/')) {
   location.replace(RAILWAY_ORIGIN + location.pathname.replace(/^\/emc-academy/, '') + location.search + location.hash);
 }
 
+// Azure: el campus vive en la Container App (mismo origen que la API).
+// Desde el portal (Static Web App) se redirige allí. Se completa tras el primer despliegue.
+const IS_AZURE_APP = location.hostname.endsWith('.azurecontainerapps.io');
+const IS_AZURE_PORTAL = location.hostname.endsWith('.azurestaticapps.net');
+const AZURE_API_ORIGIN = null; // p. ej. 'https://emcacad-api.<entorno>.eastus2.azurecontainerapps.io'
+if (IS_AZURE_PORTAL && AZURE_API_ORIGIN && location.pathname.includes('/campus/')) {
+  location.replace(AZURE_API_ORIGIN + location.pathname + location.search + location.hash);
+}
+
 const API_BASE = window.EMC_API_BASE ||
   (IS_LOCAL ? `http://${location.hostname}:3000`
     : IS_PROD_DOMAIN ? 'https://api.emcacademy.pe'
-    : IS_RAILWAY ? location.origin
+    : IS_RAILWAY || IS_AZURE_APP ? location.origin
     : null);
 
 const NO_REFRESH = new Set(['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register']);

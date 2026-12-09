@@ -95,13 +95,13 @@ export class OidcController {
 
   // ───────────── Internos ─────────────
 
-  /** Usuario con sesión (cookie de acceso válida), para el modo vincular. */
+  /** Usuario con sesión (cookie de acceso válida y cuenta vigente), para el modo vincular. */
   private async sessionUserId(req: Request): Promise<string | null> {
     const token: unknown = req.cookies?.[ACCESS_COOKIE];
     if (typeof token !== 'string') return null;
     try {
       const { sub } = await this.jwt.verifyAsync<{ sub: string }>(token, { secret: this.config.getOrThrow('JWT_ACCESS_SECRET') });
-      return sub;
+      return await this.auth.linkableUserId(sub);
     } catch {
       return null;
     }

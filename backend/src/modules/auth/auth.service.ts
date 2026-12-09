@@ -231,6 +231,18 @@ export class AuthService {
     }
   }
 
+  /**
+   * Cuenta que puede vincular un proveedor: existe, no fue eliminada ni suspendida.
+   * El token de acceso dura 15 min; sin esta revisión, una cuenta recién eliminada podría vincular.
+   */
+  async linkableUserId(userId: string): Promise<string | null> {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null, status: { in: ['ACTIVE', 'PENDING_APPROVAL'] } },
+      select: { id: true },
+    });
+    return user?.id ?? null;
+  }
+
   /** Formas de ingreso de la cuenta (para el panel). */
   async listLoginMethods(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({

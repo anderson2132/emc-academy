@@ -52,6 +52,7 @@ $defaults = [ordered]@{
   AZURE_EXPECTED_USER     = ''
   AZURE_SUBSCRIPTION_ID   = ''
   POSTGRES_ADMIN_PASSWORD = (New-RandomString 32)
+  POSTGRES_APP_PASSWORD   = (New-RandomString 32)   # usuario emc_app: solo datos (mínimo privilegio)
   JWT_ACCESS_SECRET       = (New-RandomString 72)
   GOOGLE_CLIENT_ID        = "$($backendEnv['GOOGLE_CLIENT_ID'])"
   GOOGLE_CLIENT_SECRET    = "$($backendEnv['GOOGLE_CLIENT_SECRET'])"
@@ -101,6 +102,7 @@ function Deploy-Infra([string]$image) {
     parameters     = @{
       location              = @{ value = $Location }
       postgresAdminPassword = @{ value = $s['POSTGRES_ADMIN_PASSWORD'] }
+      postgresAppPassword   = @{ value = "$($s['POSTGRES_APP_PASSWORD'])" }
       jwtAccessSecret       = @{ value = $s['JWT_ACCESS_SECRET'] }
       googleClientId        = @{ value = "$($s['GOOGLE_CLIENT_ID'])" }
       googleClientSecret    = @{ value = "$($s['GOOGLE_CLIENT_SECRET'])" }

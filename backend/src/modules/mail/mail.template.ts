@@ -62,3 +62,10 @@ export function renderEmailHtml(subject: string, text: string): string {
     `</td></tr></table></td></tr></table></body></html>`
   );
 }
+
+/** Para los registros: "ana.perez@gmail.com" → "an***@gmail.com" (dato personal; los logs se guardan 30 días). */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@');
+  if (at < 1) return '***';
+  return `${email.slice(0, Math.min(2, at))}***${email.slice(at)}`;
+}

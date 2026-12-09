@@ -11,6 +11,8 @@ export const COURSE_IMAGE_OUTPUT = {
   thumbWidth: 640,
   quality: 80,
   thumbQuality: 74,
+  /** Máximo de píxeles a decodificar (6000 × 4000 = 24 MP): evita agotar la memoria con imágenes "bomba". */
+  maxInputPixels: 24_000_000,
 } as const;
 
 export interface OptimizedCourseImage {
@@ -25,7 +27,7 @@ export interface OptimizedCourseImage {
 export async function optimizeCourseImage(input: Buffer | Uint8Array): Promise<OptimizedCourseImage> {
   const o = COURSE_IMAGE_OUTPUT;
   // rotate(): respeta la orientación EXIF de fotos de celular. Los metadatos no se copian.
-  const base = sharp(Buffer.from(input), { failOn: 'error' }).rotate();
+  const base = sharp(Buffer.from(input), { failOn: 'error', limitInputPixels: o.maxInputPixels }).rotate();
   const main = await base.clone()
     .resize({ width: o.width, withoutEnlargement: true })
     .webp({ quality: o.quality, effort: 5 })

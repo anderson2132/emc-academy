@@ -71,6 +71,9 @@ export const COURSE_IMAGE_RULES = {
   maxBytes: 2 * 1024 * 1024,
   minWidth: 800,
   minHeight: 450,
+  // Tope de seguridad: un PNG de 2 MB puede declarar decenas de miles de píxeles y agotar la memoria al convertirlo.
+  maxWidth: 6000,
+  maxHeight: 4000,
   recommended: '1200 × 675 px (16:9)',
   minRatio: 1.5,
   maxRatio: 2.0,
@@ -129,6 +132,9 @@ export function validateCourseImage(size: number, info: ImageInfo | null): strin
   if (size > r.maxBytes) errors.push(`La imagen pesa ${(size / 1024 / 1024).toFixed(1)} MB; el máximo es 2 MB.`);
   if (info.width < r.minWidth || info.height < r.minHeight) {
     errors.push(`La imagen mide ${info.width} × ${info.height} px; el mínimo es ${r.minWidth} × ${r.minHeight} px (recomendado ${r.recommended}).`);
+  }
+  if (info.width > r.maxWidth || info.height > r.maxHeight) {
+    errors.push(`La imagen mide ${info.width} × ${info.height} px; el máximo es ${r.maxWidth} × ${r.maxHeight} px (recomendado ${r.recommended}).`);
   }
   const ratio = info.width / info.height;
   if (ratio < r.minRatio || ratio > r.maxRatio) {

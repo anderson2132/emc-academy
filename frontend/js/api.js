@@ -3,34 +3,26 @@
    La sesión viaja en cookies httpOnly (el JS nunca ve los tokens).
 ========================================================= */
 // En local, la API usa el mismo host que la página (localhost o 127.0.0.1) para que
-// la cookie de sesión se comparta. En producción se define window.EMC_API_BASE
-// (p. ej. https://api.{dominio}). Sin API configurada, el campus muestra "próximamente".
+// la cookie de sesión se comparta. En producción, portal + campus + API comparten origen.
+// Sin API configurada, el campus muestra "próximamente".
 const IS_LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);
 const IS_PROD_DOMAIN = /(^|\.)emcacademy\.pe$/.test(location.hostname);
-const IS_RAILWAY = location.hostname.endsWith('.up.railway.app');
 const IS_GITHUB_PAGES = location.hostname === 'anderson2132.github.io';
 
-// TEMPORAL hasta tener emcacademy.pe: el campus vive en el mismo origen que la API (Railway),
-// para que la cookie de sesión sea de primera parte en todos los navegadores.
-// Si alguien abre el campus desde GitHub Pages, se lo envía a la misma página en Railway.
-const RAILWAY_ORIGIN = 'https://api-production-b6e1d251.up.railway.app';
+// El campus vive en www.emcacademy.pe (mismo origen que la API: la cookie de sesión es de primera parte).
+// Si alguien abre el campus desde la copia de GitHub Pages, se lo envía a la misma página en el dominio.
+// (Antes iba a Railway; ya no se usa: un dominio de terceros abandonado no debe recibir a los alumnos.)
+const PROD_ORIGIN = 'https://www.emcacademy.pe';
 if (IS_GITHUB_PAGES && location.pathname.includes('/campus/')) {
-  location.replace(RAILWAY_ORIGIN + location.pathname.replace(/^\/emc-academy/, '') + location.search + location.hash);
+  location.replace(PROD_ORIGIN + location.pathname.replace(/^\/emc-academy/, '') + location.search + location.hash);
 }
 
-// Azure: el campus vive en la Container App (mismo origen que la API).
-// Desde el portal (Static Web App) se redirige allí. Se completa tras el primer despliegue.
 const IS_AZURE_APP = location.hostname.endsWith('.azurecontainerapps.io');
-const IS_AZURE_PORTAL = location.hostname.endsWith('.azurestaticapps.net');
-const AZURE_API_ORIGIN = null; // p. ej. 'https://emcacad-api.<entorno>.eastus2.azurecontainerapps.io'
-if (IS_AZURE_PORTAL && AZURE_API_ORIGIN && location.pathname.includes('/campus/')) {
-  location.replace(AZURE_API_ORIGIN + location.pathname + location.search + location.hash);
-}
 
 const API_BASE = window.EMC_API_BASE ||
   (IS_LOCAL ? `http://${location.hostname}:3000`
     // Azure sirve portal + campus + API en el mismo origen (www.emcacademy.pe).
-    : IS_PROD_DOMAIN || IS_RAILWAY || IS_AZURE_APP ? location.origin
+    : IS_PROD_DOMAIN || IS_AZURE_APP ? location.origin
     : null);
 
 const NO_REFRESH = new Set(['/auth/login', '/auth/refresh', '/auth/logout', '/auth/register']);

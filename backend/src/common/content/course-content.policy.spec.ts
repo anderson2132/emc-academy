@@ -54,6 +54,10 @@ describe('readImageInfo', () => {
 });
 
 describe('validateCourseImage', () => {
+  it('rechaza dimensiones enormes (posible imagen "bomba")', () => {
+    const errors = validateCourseImage(1_500_000, { mime: 'image/png', width: 16000, height: 9000 });
+    expect(errors.join(' ')).toContain('el máximo es 6000 × 4000 px');
+  });
   it('acepta 1200×675 de 300 KB', () => {
     expect(validateCourseImage(300_000, { mime: 'image/jpeg', width: 1200, height: 675 })).toEqual([]);
   });

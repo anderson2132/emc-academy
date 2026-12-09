@@ -35,6 +35,13 @@ param postgresAdminLogin string = 'emcadmin'
 @secure()
 param postgresAdminPassword string
 
+@description('Usuario de PostgreSQL de la app: solo lee y escribe datos (sin DDL). Lo crea el arranque de la API.')
+param postgresAppLogin string = 'emc_app'
+
+@description('Contraseña del usuario de la app (solo letras y números). Vacía = la app usa el administrador (no recomendado).')
+@secure()
+param postgresAppPassword string = ''
+
 @description('Secreto JWT de la API (64+ caracteres aleatorios).')
 @secure()
 param jwtAccessSecret string
@@ -281,7 +288,12 @@ resource pgAllowAzure 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2
   properties: { startIpAddress: '0.0.0.0', endIpAddress: '0.0.0.0' }
 }
 
-var databaseUrl = 'postgresql://${postgresAdminLogin}:${postgresAdminPassword}@${pg.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
+// Dueño del esquema: solo para migraciones al arrancar (scripts/start.mjs la quita del entorno de la app).
+var migrateDatabaseUrl = 'postgresql://${postgresAdminLogin}:${postgresAdminPassword}@${pg.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
+var useAppRole = !empty(postgresAppPassword)
+var databaseUrl = useAppRole
+  ? 'postgresql://${postgresAppLogin}:${postgresAppPassword}@${pg.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
+  : migrateDatabaseUrl
 
 // ---------- API + campus ----------
 // Modo WorkloadProfiles (perfil Consumption: pago por uso y escala a cero). El modo "Express",
@@ -354,6 +366,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       }
       secrets: concat([
         { name: 'database-url', value: databaseUrl }
+        { name: 'migrate-database-url', value: migrateDatabaseUrl }
         { name: 'jwt-access-secret', value: jwtAccessSecret }
       ], oidcSecrets, mailEnabled ? [
         { name: 'acs-connection', value: acs!.listKeys().primaryConnectionString }
@@ -369,6 +382,7 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'NODE_ENV', value: 'production' }
             { name: 'PORT', value: '3000' }
             { name: 'DATABASE_URL', secretRef: 'database-url' }
+            { name: 'MIGRATE_DATABASE_URL', secretRef: 'migrate-database-url' }
             { name: 'JWT_ACCESS_SECRET', secretRef: 'jwt-access-secret' }
             { name: 'FRONTEND_URL', value: frontendUrl }
             { name: 'CORS_ORIGINS', value: frontendUrl }

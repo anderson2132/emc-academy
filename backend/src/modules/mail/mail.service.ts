@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EmailClient } from '@azure/communication-email';
-import { renderEmailHtml } from './mail.template';
+import { maskEmail, renderEmailHtml } from './mail.template';
 
 export interface MailMessage {
   to: string;
@@ -20,8 +20,10 @@ export class MailService {
   private readonly client: EmailClient | null;
   private readonly from: string | undefined;
   private readonly frontendUrl: string;
+  private readonly isProd: boolean;
 
   constructor(config: ConfigService) {
+    this.isProd = config.get('NODE_ENV') === 'production';
     this.frontendUrl = (config.get<string>('FRONTEND_URL') ?? 'http://localhost:8080').replace(/\/$/, '');
     const conn = config.get<string>('ACS_CONNECTION_STRING');
     this.from = config.get<string>('MAIL_FROM');
@@ -41,6 +43,11 @@ export class MailService {
 
   async send(msg: MailMessage): Promise<void> {
     if (!this.client || !this.from) {
+      if (this.isProd) {
+        // Producción sin correo configurado: el texto lleva enlaces con tokens; nunca a los registros.
+        this.logger.error(`Correo NO enviado (falta ACS_CONNECTION_STRING o MAIL_FROM): "${msg.subject}" a ${maskEmail(msg.to)}`);
+        return;
+      }
       this.logger.log(`\n──── CORREO (simulado) ────\nPara: ${msg.to}\nAsunto: ${msg.subject}\n\n${msg.text}\n───────────────────────────`);
       return;
     }
@@ -53,9 +60,9 @@ export class MailService {
         recipients: { to: [{ address: msg.to }] },
         content: { subject: msg.subject, plainText: msg.text, html: renderEmailHtml(msg.subject, msg.text) },
       });
-      this.logger.log(`Correo "${msg.subject}" a ${msg.to}: ${poller.getOperationState().status ?? 'enviado'}`);
+      this.logger.log(`Correo "${msg.subject}" a ${maskEmail(msg.to)}: ${poller.getOperationState().status ?? 'enviado'}`);
     } catch (err) {
-      this.logger.error(`No se pudo enviar "${msg.subject}" a ${msg.to}: ${String(err)}`);
+      this.logger.error(`No se pudo enviar "${msg.subject}" a ${maskEmail(msg.to)}: ${String(err)}`);
     }
   }
 
@@ -69,7 +76,7 @@ export class MailService {
       try {
         await this.send({ to: email, subject, text });
       } catch (err) {
-        this.logger.error(`No se pudo enviar "${subject}" a ${email}: ${String(err)}`);
+        this.logger.error(`No se pudo enviar "${subject}" a ${maskEmail(email)}: ${String(err)}`);
       }
     }
   }

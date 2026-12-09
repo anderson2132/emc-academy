@@ -5,6 +5,8 @@
 ========================================================= */
 (function () {
   const R = document.body.dataset.root || '';
+  // Los nombres de curso vienen del editor del campus: siempre se escapan al insertarlos como HTML.
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
   // Íconos (Font Awesome): el HTML los precarga sin bloquear la página; aquí se aplican.
   const faHref = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css';
@@ -49,14 +51,14 @@
   const navItems = NAV.map(item => {
     const active = item.id === page ? ' aria-current="page"' : '';
     if (!item.children) {
-      return `<li><a href="${R}${item.href}" class="nav-link"${active}>${item.label}</a></li>`;
+      return `<li><a href="${R}${esc(item.href)}" class="nav-link"${active}>${esc(item.label)}</a></li>`;
     }
     const sub = item.children.map(ch =>
-      `<li><a href="${R}${ch.href}"><i class="${ch.icon}" aria-hidden="true"></i>${ch.label}</a></li>`
+      `<li><a href="${R}${esc(ch.href)}"><i class="${esc(ch.icon)}" aria-hidden="true"></i>${esc(ch.label)}</a></li>`
     ).join('');
     return `
       <li class="has-dropdown">
-        <a href="${R}${item.href}" class="nav-link"${active}>${item.label}
+        <a href="${R}${esc(item.href)}" class="nav-link"${active}>${esc(item.label)}
           <i class="fa-solid fa-chevron-down caret" aria-hidden="true"></i></a>
         <ul class="dropdown" id="dd-${item.id}">${sub}</ul>
       </li>`;
@@ -81,8 +83,8 @@
 
   const footerCol = (title, links, id = '') => `
     <div class="footer-col"${id ? ` id="${id}"` : ''}>
-      <h3>${title}</h3>
-      <ul>${links.map(l => `<li><a href="${R}${l.href}">${l.label}</a></li>`).join('')}</ul>
+      <h3>${esc(title)}</h3>
+      <ul>${links.map(l => `<li><a href="${R}${esc(l.href)}">${esc(l.label)}</a></li>`).join('')}</ul>
     </div>`;
 
   const year = new Date().getFullYear();
@@ -133,13 +135,13 @@
       if (source !== 'api') return;
       const prog = COURSES.filter(c => c.line === 'programas');
       const kidsNow = COURSES.filter(c => c.line === 'kids');
-      const item = (label, href, icon) => `<li><a href="${R}${href}"><i class="${icon}" aria-hidden="true"></i>${label}</a></li>`;
+      const item = (label, href, icon) => `<li><a href="${R}${esc(href)}"><i class="${esc(icon)}" aria-hidden="true"></i>${esc(label)}</a></li>`;
       const dp = document.getElementById('dd-programas');
       if (dp) dp.innerHTML = prog.map(c => item(c.name, courseUrl(c.slug), c.icon)).join('')
         + item('Ver todos los programas', 'programas.html', 'fa-solid fa-arrow-right');
       const dk = document.getElementById('dd-kids');
       if (dk) dk.innerHTML = kidsNow.map(c => item(`${c.level ? `Nivel ${c.level} · ` : ''}${c.name}`, courseUrl(c.slug), c.icon)).join('');
-      const links = list => list.map(c => `<li><a href="${R}${courseUrl(c.slug)}">${c.name}</a></li>`).join('');
+      const links = list => list.map(c => `<li><a href="${R}${esc(courseUrl(c.slug))}">${esc(c.name)}</a></li>`).join('');
       const fp = document.querySelector('#fc-programas ul');
       if (fp) fp.innerHTML = links(prog);
       const fk = document.querySelector('#fc-kids ul');

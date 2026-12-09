@@ -19,6 +19,10 @@ describe('optimizeCourseImage', () => {
     expect([out.width, out.height]).toEqual([800, 450]);
   });
 
+  it('no decodifica imágenes de más de 24 megapíxeles', async () => {
+    await expect(optimizeCourseImage(await png(7000, 4000))).rejects.toThrow(/pixel/i);
+  });
+
   it('rechaza bytes que no son imagen', async () => {
     await expect(optimizeCourseImage(Buffer.from('no soy una imagen'))).rejects.toThrow();
   });

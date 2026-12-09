@@ -9,6 +9,7 @@ backend/dist
 backend/coverage
 backend/src/generated
 backend/scripts
+!backend/scripts/start.mjs
 **/.env
 **/.env.*
 !**/.env.example

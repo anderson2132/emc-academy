@@ -43,7 +43,15 @@ if (pending.length) {
   console.log(`Migraciones al día (${local.length}); revisión en ${Date.now() - started} ms.`);
 }
 
-if (ownerUrl !== appUrl) await ensureAppRole(ownerUrl, appUrl);
+if (ownerUrl !== appUrl) {
+  // Un fallo aquí NO debe impedir que la página arranque: el rol y sus permisos ya existen
+  // tras el primer arranque. Se registra el error y se sigue.
+  try {
+    await ensureAppRole(ownerUrl, appUrl);
+  } catch (err) {
+    console.error(`ERROR al verificar el usuario de BD de la app (se continúa): ${err.message}`);
+  }
+}
 
 await import('../dist/main.js');
 
@@ -64,7 +72,9 @@ async function ensureAppRole(adminUrl, url) {
   try {
     const exists = (await c.query('SELECT 1 FROM pg_roles WHERE rolname = $1', [role])).rowCount > 0;
     const pw = c.escapeLiteral(password);
-    await c.query(exists ? `ALTER ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD ${pw}` : `CREATE ROLE ${role} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD ${pw}`);
+    // En Azure el administrador no es superusuario: ALTER ROLE no puede mencionar SUPERUSER.
+    // El rol se crea sin privilegios especiales (valores por defecto) y luego solo se actualiza la contraseña.
+    await c.query(exists ? `ALTER ROLE ${role} WITH LOGIN PASSWORD ${pw}` : `CREATE ROLE ${role} WITH LOGIN PASSWORD ${pw}`);
     const dbIdent = c.escapeIdentifier(db);
     await c.query(`GRANT CONNECT ON DATABASE ${dbIdent} TO ${role}`);
     await c.query(`GRANT USAGE ON SCHEMA public TO ${role}`);

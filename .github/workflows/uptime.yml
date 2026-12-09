@@ -1,0 +1,40 @@
+# Chequeo externo de disponibilidad de www.emcacademy.pe (gratis en repos públicos).
+# Si la página no responde, el workflow falla y GitHub envía un correo al dueño del repo
+# (Settings → Notifications → Actions: "Send notifications for failed workflows only").
+#
+# Solo de 7:00 a 23:00 hora Lima (12:00–04:00 UTC), igual que la regla de encendido:
+# de madrugada la API se apaga y un chequeo la despertaría (costo innecesario).
+# Nota: GitHub pausa los workflows programados tras 60 días sin actividad en el repo.
+name: uptime
+
+on:
+  schedule:
+    - cron: '*/10 12-23 * * *'
+    - cron: '*/10 0-3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Portada, ficha de curso y API
+        run: |
+          set -u
+          fail=0
+          check() {
+            local url="$1" expect="$2"
+            local body code
+            body=$(curl -sS -L --retry 3 --retry-delay 10 --retry-all-errors --max-time 45 -w '\n%{http_code}' "$url") || { echo "::error::$url no responde"; fail=1; return; }
+            code=$(printf '%s' "$body" | tail -n1)
+            if [ "$code" != "200" ]; then echo "::error::$url respondió HTTP $code"; fail=1; return; fi
+            if ! printf '%s' "$body" | grep -q "$expect"; then echo "::error::$url no contiene '$expect'"; fail=1; return; fi
+            echo "OK  $url"
+          }
+          check https://www.emcacademy.pe/ 'EMC Academy'
+          check https://www.emcacademy.pe/health '"db":"up"'
+          check https://www.emcacademy.pe/courses '"slug"'
+          exit $fail

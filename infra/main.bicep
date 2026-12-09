@@ -443,6 +443,62 @@ resource budget 'Microsoft.Consumption/budgets@2023-11-01' = if (!empty(budgetEm
   }
 }
 
+// ---------- Alertas de disponibilidad (correo al mismo destinatario del presupuesto) ----------
+// Caso real (2026-12-09): el arranque fallaba en bucle y nadie se enteró en horas.
+resource alertGroup 'Microsoft.Insights/actionGroups@2023-01-01' = if (!empty(budgetEmail)) {
+  name: '${prefix}-alertas'
+  location: 'global'
+  properties: {
+    groupShortName: 'emcalertas'
+    enabled: true
+    emailReceivers: [ { name: 'admin', emailAddress: budgetEmail, useCommonAlertSchema: true } ]
+  }
+}
+
+// La API se reinicia en bucle (no logra arrancar).
+resource alertRestarts 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!empty(budgetEmail)) {
+  name: '${prefix}-alerta-reinicios'
+  location: 'global'
+  properties: {
+    description: 'EMC Academy: la API se está reiniciando (más de 3 reinicios). La página puede estar caída.'
+    severity: 1
+    enabled: true
+    scopes: [ api.id ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    autoMitigate: true
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [ { criterionType: 'StaticThresholdCriterion', name: 'reinicios', metricName: 'RestartCount', metricNamespace: 'Microsoft.App/containerApps', operator: 'GreaterThan', threshold: 3, timeAggregation: 'Maximum' } ]
+    }
+    actions: [ { actionGroupId: alertGroup.id } ]
+  }
+}
+
+// La API responde errores del servidor (5xx) de forma sostenida.
+resource alert5xx 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!empty(budgetEmail)) {
+  name: '${prefix}-alerta-errores-5xx'
+  location: 'global'
+  properties: {
+    description: 'EMC Academy: más de 10 respuestas 5xx en 15 minutos.'
+    severity: 2
+    enabled: true
+    scopes: [ api.id ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    autoMitigate: true
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [ {
+        criterionType: 'StaticThresholdCriterion', name: 'errores5xx', metricName: 'Requests', metricNamespace: 'Microsoft.App/containerApps'
+        operator: 'GreaterThan', threshold: 10, timeAggregation: 'Total'
+        dimensions: [ { name: 'statusCodeCategory', operator: 'Include', values: [ '5xx' ] } ]
+      } ]
+    }
+    actions: [ { actionGroupId: alertGroup.id } ]
+  }
+}
+
 output storageAccountName string = storage.name
 output emailFrom string = mailFrom
 output apiUrl string = publicOrigin

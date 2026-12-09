@@ -1893,7 +1893,11 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           dims = null; info.textContent = '';
           const fl = file.files[0];
           if (!fl) return;
-          const url = URL.createObjectURL(fl);
+          // Vista previa como data: URL (la CSP del campus permite img-src 'self' data:, no blob:).
+          const reader = new FileReader();
+          reader.onerror = () => { info.textContent = 'No se pudo mostrar la vista previa; al subirla, el servidor la revisará.'; info.className = 'small muted'; };
+          reader.onload = () => {
+          const url = reader.result;
           const im = new Image();
           im.onload = () => {
             dims = { w: im.naturalWidth, h: im.naturalHeight };
@@ -1907,8 +1911,11 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
             info.className = issues.length ? 'small text-danger' : 'small text-success';
             $('#ci-preview').innerHTML = `<img src="${url}" alt="">`;
           };
-          im.onerror = () => { info.textContent = 'No se pudo leer la imagen.'; info.className = 'small text-danger'; };
+          // Si el navegador no puede mostrarla, no se bloquea: el servidor la valida al subir.
+          im.onerror = () => { info.textContent = `${(fl.size / 1024).toFixed(0)} KB — no se pudo mostrar la vista previa; al subirla, el servidor la revisará.`; info.className = 'small muted'; };
           im.src = url;
+          };
+          reader.readAsDataURL(fl);
         });
         ci.addEventListener('submit', async e => {
           e.preventDefault();

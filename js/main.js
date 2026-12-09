@@ -63,7 +63,8 @@
       <article class="course-card area-${c.area}">
         <div class="course-visual${c.image ? ' has-image' : ''}">
           ${c.image
-            ? `<img src="${esc(c.image)}" alt="${esc(c.imageAlt || c.name)}" loading="lazy" width="1200" height="675">`
+            // Tarjeta: versión de 640 px; la de 1200 px solo en pantallas de alta densidad que la necesiten.
+            ? `<img src="${esc(c.imageCard || c.image)}"${c.imageCard && c.imageCard !== c.image ? ` srcset="${esc(c.imageCard)} 640w, ${esc(c.image)} 1200w" sizes="(max-width: 640px) 100vw, 400px"` : ''} alt="${esc(c.imageAlt || c.name)}" loading="lazy" decoding="async" width="1200" height="675">`
             : `<i class="${c.icon}" aria-hidden="true"></i>`}
           ${level}
         </div>

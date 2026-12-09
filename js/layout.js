@@ -5,6 +5,14 @@
 ========================================================= */
 (function () {
   const R = document.body.dataset.root || '';
+
+  // Íconos (Font Awesome): el HTML los precarga sin bloquear la página; aquí se aplican.
+  const faHref = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css';
+  if (!document.querySelector(`link[rel="stylesheet"][href="${faHref}"]`)) {
+    const fa = document.createElement('link');
+    fa.rel = 'stylesheet'; fa.href = faHref; fa.crossOrigin = 'anonymous';
+    document.head.appendChild(fa);
+  }
   const page = document.body.dataset.page || '';
 
   const programas = COURSES.filter(c => c.line === 'programas');

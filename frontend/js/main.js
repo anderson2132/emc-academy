@@ -69,7 +69,7 @@
         </div>
         <div class="course-body">
           <span class="badge">${esc(c.tag)}</span>
-          <h3><a href="${R}programa.html?c=${c.slug}">${esc(c.name)}</a></h3>
+          <h3><a href="${R}${courseUrl(c.slug)}">${esc(c.name)}</a></h3>
           ${c.tool ? `<p class="course-tool"><i class="fa-solid fa-toolbox" aria-hidden="true"></i> ${esc(c.tool)}</p>` : ''}
           <p class="course-summary">${esc(c.summary)}</p>
           <ul class="course-meta">
@@ -82,7 +82,7 @@
             <span class="status status-soon">Inscripciones próximamente</span>
           </div>
           <div class="course-actions">
-            <a href="${R}programa.html?c=${c.slug}" class="btn btn-ghost btn-sm">Ver programa</a>
+            <a href="${R}${courseUrl(c.slug)}" class="btn btn-ghost btn-sm">Ver programa</a>
             <a href="${enrollHref(c)}" class="btn btn-primary btn-sm" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Inscribirme</a>
           </div>
         </div>
@@ -180,7 +180,7 @@
     },
 
     programa() {
-      const c = findCourse(new URLSearchParams(location.search).get('c'));
+      const c = findCourse(document.body.dataset.slug || new URLSearchParams(location.search).get('c'));
       const root = $('#program');
       if (!c) {
         root.innerHTML = `<section class="section"><div class="container empty">

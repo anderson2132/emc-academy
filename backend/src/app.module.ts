@@ -13,6 +13,7 @@ import { AcademicModule } from './modules/academic/academic.module';
 import { EnrollmentsModule } from './modules/enrollments/enrollments.module';
 import { GuardiansModule } from './modules/guardians/guardians.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
+import { SeoModule } from './modules/seo/seo.module';
 import { HealthController } from './modules/health/health.controller';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { RolesGuard } from './common/auth/roles.guard';
@@ -31,6 +32,7 @@ import { RolesGuard } from './common/auth/roles.guard';
     EnrollmentsModule,
     GuardiansModule,
     SessionsModule,
+    SeoModule,
   ],
   controllers: [HealthController],
   providers: [

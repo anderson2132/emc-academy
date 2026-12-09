@@ -6,10 +6,11 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import { AppModule } from './app.module';
 import { canonicalHost } from './common/security/canonical-host.middleware';
 import { originCheck } from './common/security/origin-check.middleware';
+import { PUBLIC_DIR } from './common/public-dir';
+import { legacyCourseRedirect } from './modules/seo/legacy-course-redirect.middleware';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -31,8 +32,10 @@ async function bootstrap() {
   // Sitio estático (frontend/) servido desde el MISMO origen que la API: así la cookie de sesión
   // es de primera parte y el campus funciona en todos los navegadores (incluido Safari).
   // En Docker se copia a /app/public; en desarrollo local no existe y se usa el servidor de frontend.
-  const publicDir = join(__dirname, '..', 'public');
+  const publicDir = PUBLIC_DIR;
   if (existsSync(publicDir)) {
+    // Links viejos de cursos (programa.html?c=…) → URL limpia /cursos/<slug> (SeoController).
+    app.use(legacyCourseRedirect());
     app.useStaticAssets(publicDir, { index: 'index.html', extensions: ['html'], maxAge: '5m' });
     Logger.log(`Sirviendo frontend desde ${publicDir}`, 'Bootstrap');
   }

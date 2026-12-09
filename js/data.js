@@ -4,6 +4,12 @@
    Los textos marcados como BORRADOR deben ser validados.
 ========================================================= */
 
+/* URL de la ficha de un curso (relativa: se le antepone data-root).
+   El servidor de www.emcacademy.pe entrega /cursos/<slug> con título, descripción y vista previa
+   para Google y redes; en copias estáticas (GitHub Pages, servidor local) se usa programa.html?c=. */
+const CLEAN_COURSE_URLS = /(^|\.)emcacademy\.pe$|\.azurecontainerapps\.io$/.test(location.hostname) || location.port === '3000';
+const courseUrl = slug => CLEAN_COURSE_URLS ? `cursos/${encodeURIComponent(slug)}` : `programa.html?c=${encodeURIComponent(slug)}`;
+
 const CONFIG = {
   brand: 'EMC Academy',
   // POR CONFIRMAR: contacto tomado de EMC INNOVATE

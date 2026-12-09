@@ -1,0 +1,14 @@
+# EMC Academy - www.emcacademy.pe
+User-agent: *
+Allow: /
+# API y sesion: no son paginas
+Disallow: /auth/
+Disallow: /admin/
+Disallow: /me
+Disallow: /account-requests
+Disallow: /health
+# Datos de cursos en JSON (las fichas estan en /cursos/); las imagenes si se indexan
+Disallow: /courses/
+Allow: /courses/*/image
+
+Sitemap: https://www.emcacademy.pe/sitemap.xml

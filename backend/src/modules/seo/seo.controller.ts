@@ -8,7 +8,7 @@ import { PUBLIC_DIR } from '../../common/public-dir';
 import { Public } from '../../common/auth/decorators';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CourseContentService } from '../courses/course-content.service';
-import { buildSitemap, renderCoursePage } from './seo.render';
+import { buildSitemap, injectCatalog, renderCoursePage } from './seo.render';
 
 /** Ficha de curso con URL limpia (/cursos/<slug>) y sitemap.xml generado con los cursos publicados. */
 @ApiExcludeController()
@@ -45,10 +45,12 @@ export class SeoController {
     } catch {
       return res.status(404).type('text/plain').send('Portal no disponible en este servidor.');
     }
-    const course = await this.content.publicDetail(slug).catch(() => null);
+    // Ficha desde el catálogo en memoria (sin consulta extra) y catálogo incluido para catalog.js.
+    const catalog = await this.content.publicList();
+    const course = catalog.find((c) => c.slug === slug) ?? null;
     res.status(course ? 200 : 404);
-    res.setHeader('Cache-Control', 'public, max-age=300');
-    res.type('html').send(renderCoursePage(template, course, this.site(), slug));
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('html').send(injectCatalog(renderCoursePage(template, course, this.site(), slug), catalog));
   }
 
   @Get('sitemap.xml')

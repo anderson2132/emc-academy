@@ -363,6 +363,8 @@ model CourseImage {
   courseId  String   @id @map("course_id") @db.Uuid
   mime      String
   data      Bytes
+  /// Versión liviana (640 px, WebP) para las tarjetas del catálogo.
+  thumb     Bytes?
   width     Int
   height    Int
   size      Int

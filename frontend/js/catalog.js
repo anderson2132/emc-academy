@@ -30,6 +30,7 @@ window.EMC_CATALOG_READY = (function () {
     syllabus: (c.modules || []).map(m => m.title),
     format: { totalHours: c.totalHours, duration: c.durationLabel, sessions: c.sessions, sessionHours: c.sessionHours, perWeek: c.perWeek },
     image: c.imageUrl ? API + c.imageUrl : null,
+    imageCard: c.imageCardUrl ? API + c.imageCardUrl : (c.imageUrl ? API + c.imageUrl : null),
     imageAlt: c.imageAlt || c.name
   });
 
@@ -42,21 +43,30 @@ window.EMC_CATALOG_READY = (function () {
       : {})
   });
 
+  const apply = list => {
+    if (!Array.isArray(list) || !list.length) throw new Error('catálogo vacío');
+    // COURSES, PRICING y UPCOMING son const en data.js: se reemplaza su contenido.
+    COURSES.splice(0, COURSES.length, ...list.map(toPortal));
+    Object.keys(PRICING).forEach(k => delete PRICING[k]);
+    list.forEach(c => { PRICING[c.slug] = toPricing(c); });
+    const starts = new Map(UPCOMING.map(u => [u.slug, u]));
+    UPCOMING.splice(0, UPCOMING.length, ...COURSES.map(c => starts.get(c.slug) || { slug: c.slug, date: null, schedule: null }));
+    return 'api';
+  };
+
+  // En www.emcacademy.pe el servidor ya incluye el catálogo en el HTML: no hay que esperar a /courses.
+  const embedded = document.getElementById('emc-catalog');
+  if (embedded) {
+    try { return Promise.resolve(apply(JSON.parse(embedded.textContent))); }
+    catch (err) { console.warn('Catálogo incluido no válido; se pide a la API.', err.message); }
+  }
+
   const ctrl = 'AbortController' in window ? new AbortController() : null;
   const timer = setTimeout(() => ctrl && ctrl.abort(), 8000);
 
   return fetch(`${API}/courses`, { signal: ctrl ? ctrl.signal : undefined, credentials: 'omit' })
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then(list => {
-      if (!Array.isArray(list) || !list.length) throw new Error('catálogo vacío');
-      // COURSES, PRICING y UPCOMING son const en data.js: se reemplaza su contenido.
-      COURSES.splice(0, COURSES.length, ...list.map(toPortal));
-      Object.keys(PRICING).forEach(k => delete PRICING[k]);
-      list.forEach(c => { PRICING[c.slug] = toPricing(c); });
-      const starts = new Map(UPCOMING.map(u => [u.slug, u]));
-      UPCOMING.splice(0, UPCOMING.length, ...COURSES.map(c => starts.get(c.slug) || { slug: c.slug, date: null, schedule: null }));
-      return 'api';
-    })
+    .then(apply)
     .catch(err => {
       console.warn('Catálogo: se usan los datos de respaldo (data.js).', err.message);
       return 'respaldo';

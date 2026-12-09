@@ -166,3 +166,24 @@ export function legacyCourseTarget(path: string, slug: unknown): string | null {
   if (typeof slug !== 'string' || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
   return coursePath(slug);
 }
+
+/** Páginas públicas que reciben el catálogo dentro del HTML (el campus no lo necesita). */
+export const PORTAL_PAGES = new Set([
+  'index.html', 'programas.html', 'kids-teens.html', 'proximos-inicios.html', 'docentes.html', 'nosotros.html', 'contacto.html',
+]);
+
+/** "/" → index.html, "/programas" → programas.html; null si no es una página del portal. */
+export function portalPageFor(path: string): string | null {
+  const name = path === '/' ? 'index.html' : path.replace(/^\//, '');
+  const file = name.endsWith('.html') ? name : `${name}.html`;
+  return PORTAL_PAGES.has(file) ? file : null;
+}
+
+/**
+ * Inserta el catálogo como bloque de datos JSON (no ejecutable: la CSP lo permite).
+ * catalog.js lo lee y así la página no espera una segunda petición a /courses.
+ */
+export function injectCatalog(html: string, catalog: unknown): string {
+  const block = `<script type="application/json" id="emc-catalog">${JSON.stringify(catalog).replace(/</g, '\u003c')}</script>`;
+  return html.replace('</head>', `  ${block}\n</head>`);
+}

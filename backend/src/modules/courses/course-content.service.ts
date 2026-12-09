@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -6,6 +6,7 @@ import type { Prisma } from '../../generated/prisma/client';
 import {
   COURSE_ICONS, COURSE_IMAGE_RULES, readImageInfo, slugifyCourse, validateCourseImage, validatePricing, type PaymentPlan,
 } from '../../common/content/course-content.policy';
+import { optimizeCourseImage } from '../../common/content/course-image.optimize';
 import type { CreateCourseDto, UpdateCourseContentDto } from './dto';
 
 /** Lo que el portal necesita de cada curso (sin datos internos). */
@@ -15,7 +16,7 @@ const PUBLIC_SELECT = {
   totalHours: true, durationLabel: true, sessions: true, sessionHours: true, perWeek: true,
   priceCents: true, regularPriceCents: true, discountLabel: true, paymentPlans: true, currency: true, sortOrder: true,
   modules: { select: { position: true, title: true }, orderBy: { position: 'asc' } },
-  image: { select: { alt: true, updatedAt: true } },
+  image: { select: { alt: true, updatedAt: true, mime: true } },
 } as const satisfies Prisma.CourseSelect;
 
 type PublicRow = Prisma.CourseGetPayload<{ select: typeof PUBLIC_SELECT }>;
@@ -27,7 +28,12 @@ const trimOrNull = (v: string | null | undefined) => (v === undefined ? undefine
  * La imagen se guarda en la BD (pocas y livianas) y se sirve con caché por versión.
  */
 @Injectable()
-export class CourseContentService {
+export class CourseContentService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(CourseContentService.name);
+  /** Catálogo público en memoria: lo piden todas las páginas del portal. Se limpia al editar. */
+  private publicCache: { at: number; data: Promise<ReturnType<CourseContentService['toPublic']>[]> } | null = null;
+  private static readonly PUBLIC_TTL_MS = 60_000;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -35,13 +41,21 @@ export class CourseContentService {
 
   // ───────────── Público (portal) ─────────────
 
-  async publicList() {
-    const rows = await this.prisma.course.findMany({
-      where: { status: 'PUBLISHED', deletedAt: null },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: PUBLIC_SELECT,
-    });
-    return rows.map((r) => this.toPublic(r));
+  publicList() {
+    const now = Date.now();
+    if (!this.publicCache || now - this.publicCache.at > CourseContentService.PUBLIC_TTL_MS) {
+      const data = this.prisma.course
+        .findMany({ where: { status: 'PUBLISHED', deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: PUBLIC_SELECT })
+        .then((rows) => rows.map((r) => this.toPublic(r)));
+      this.publicCache = { at: now, data };
+      data.catch(() => { this.publicCache = null; });
+    }
+    return this.publicCache.data;
+  }
+
+  /** Tras crear/editar un curso o su imagen: el portal ve el cambio de inmediato. */
+  invalidatePublic() {
+    this.publicCache = null;
   }
 
   async publicDetail(slug: string) {
@@ -51,21 +65,26 @@ export class CourseContentService {
   }
 
   /** Bytes de la imagen. Los borradores también, para la vista previa del panel. */
-  async imageBySlug(slug: string) {
+  async imageBySlug(slug: string, variant: 'full' | 'card' = 'full'): Promise<{ mime: string; data: Uint8Array; updatedAt: Date }> {
     const img = await this.prisma.courseImage.findFirst({
       where: { course: { slug, deletedAt: null } },
-      select: { mime: true, data: true, updatedAt: true },
+      select: { mime: true, data: variant === 'full', thumb: variant === 'card', updatedAt: true },
     });
     if (!img) throw new NotFoundException({ code: 'IMAGE_NOT_FOUND', message: 'El curso no tiene imagen.' });
-    return img;
+    if (variant === 'card' && img.thumb) return { mime: img.mime, data: img.thumb, updatedAt: img.updatedAt };
+    if (variant === 'card') return this.imageBySlug(slug, 'full');
+    return { mime: img.mime, data: img.data!, updatedAt: img.updatedAt };
   }
 
   private toPublic(r: PublicRow) {
     const { image, ...rest } = r;
+    const v = image?.updatedAt.getTime();
     return {
       ...rest,
       paymentPlans: (r.paymentPlans ?? []) as unknown as PaymentPlan[],
-      imageUrl: image ? `/courses/${r.slug}/image?v=${image.updatedAt.getTime()}` : null,
+      imageUrl: image ? `/courses/${r.slug}/image?v=${v}` : null,
+      // Tarjetas del catálogo: versión de 640 px (solo existe tras convertir a WebP).
+      imageCardUrl: image ? (image.mime === 'image/webp' ? `/courses/${r.slug}/image?v=${v}&s=card` : `/courses/${r.slug}/image?v=${v}`) : null,
       imageAlt: image?.alt ?? null,
     };
   }
@@ -116,6 +135,7 @@ export class CourseContentService {
       await this.audit.log({ actorId: user.id, action: 'course.create', entity: 'course', entityId: c.id, after: { slug, name: c.name, status: c.status }, ip }, tx);
       return c;
     });
+    this.invalidatePublic();
     return this.detail(course.id);
   }
 
@@ -140,6 +160,7 @@ export class CourseContentService {
         after: JSON.parse(JSON.stringify(dto)) as Prisma.InputJsonValue, ip,
       }, tx);
     });
+    this.invalidatePublic();
     return this.detail(id);
   }
 
@@ -150,17 +171,58 @@ export class CourseContentService {
     const errors = validateCourseImage(file.size, info);
     if (errors.length || !info) throw new BadRequestException({ code: 'INVALID_IMAGE', message: errors.join(' ') });
 
-    const data = { mime: info.mime, data: new Uint8Array(file.buffer), width: info.width, height: info.height, size: file.size, alt: alt?.trim() || null };
+    // Se guarda optimizada (WebP 1200 px + 640 px): el original puede pesar 2 MB.
+    const web = await optimizeCourseImage(file.buffer).catch(() => {
+      throw new BadRequestException({ code: 'INVALID_IMAGE', message: 'No se pudo procesar la imagen. Prueba con otro archivo JPG, PNG o WebP.' });
+    });
+    const data = {
+      mime: web.mime, data: new Uint8Array(web.data), thumb: new Uint8Array(web.thumb),
+      width: web.width, height: web.height, size: web.size, alt: alt?.trim() || null,
+    };
     await this.prisma.courseImage.upsert({ where: { courseId: id }, create: { courseId: id, ...data }, update: data });
-    await this.audit.log({ actorId: user.id, action: 'course.image_set', entity: 'course', entityId: id, after: { mime: info.mime, width: info.width, height: info.height, size: file.size }, ip });
+    this.invalidatePublic();
+    await this.audit.log({
+      actorId: user.id, action: 'course.image_set', entity: 'course', entityId: id,
+      after: { original: { mime: info.mime, width: info.width, height: info.height, size: file.size }, saved: { mime: web.mime, width: web.width, height: web.height, size: web.size } },
+      ip,
+    });
     return this.detail(id);
   }
 
   async removeImage(user: AuthUser, id: string, ip?: string) {
     await this.detail(id);
     await this.prisma.courseImage.deleteMany({ where: { courseId: id } });
+    this.invalidatePublic();
     await this.audit.log({ actorId: user.id, action: 'course.image_remove', entity: 'course', entityId: id, ip });
     return this.detail(id);
+  }
+
+  // ───────────── Conversión de imágenes antiguas ─────────────
+
+  /** Al arrancar: las imágenes guardadas antes de la optimización se pasan a WebP (una sola vez). */
+  onApplicationBootstrap() {
+    setTimeout(() => void this.optimizeStoredImages(), 5_000).unref();
+  }
+
+  async optimizeStoredImages() {
+    const pending = await this.prisma.courseImage
+      .findMany({ where: { OR: [{ mime: { not: 'image/webp' } }, { thumb: null }] }, select: { courseId: true } })
+      .catch(() => []);
+    for (const { courseId } of pending) {
+      try {
+        const img = await this.prisma.courseImage.findUnique({ where: { courseId }, select: { data: true, size: true } });
+        if (!img) continue;
+        const web = await optimizeCourseImage(img.data);
+        await this.prisma.courseImage.update({
+          where: { courseId },
+          data: { mime: web.mime, data: new Uint8Array(web.data), thumb: new Uint8Array(web.thumb), width: web.width, height: web.height, size: web.size },
+        });
+        this.logger.log(`Imagen del curso ${courseId} optimizada: ${Math.round(img.size / 1024)} KB → ${Math.round(web.size / 1024)} KB (+ tarjeta ${Math.round(web.thumb.length / 1024)} KB)`);
+      } catch (err) {
+        this.logger.warn(`No se pudo optimizar la imagen del curso ${courseId}: ${(err as Error).message}`);
+      }
+    }
+    if (pending.length) this.invalidatePublic();
   }
 
   // ───────────── Internos ─────────────

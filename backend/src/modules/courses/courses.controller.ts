@@ -24,10 +24,11 @@ export class CoursesController {
     return this.content.publicList();
   }
 
-  /** Imagen del curso. Con ?v=<versión> se puede guardar en caché por mucho tiempo. */
+  /** Imagen del curso (WebP). Con ?v=<versión> se puede guardar en caché por mucho tiempo. */
   @Get(':slug/image')
-  async image(@Param('slug') slug: string, @Query('v') v: string | undefined, @Res() res: Response) {
-    const img = await this.content.imageBySlug(slug);
+  async image(@Param('slug') slug: string, @Query('v') v: string | undefined, @Query('s') size: string | undefined, @Res() res: Response) {
+    // ?s=card → versión de 640 px para las tarjetas del catálogo.
+    const img = await this.content.imageBySlug(slug, size === 'card' ? 'card' : 'full');
     res.setHeader('Content-Type', img.mime);
     res.setHeader('Cache-Control', v ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
     res.setHeader('Last-Modified', img.updatedAt.toUTCString());

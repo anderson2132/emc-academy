@@ -27,10 +27,11 @@ COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/package.json /app/prisma.config.ts ./
 COPY --from=build /app/prisma ./prisma
+COPY backend/scripts/start.mjs ./scripts/start.mjs
 # Sitio estático: la API lo sirve desde /app/public (main.ts)
 COPY frontend ./public
 
 USER node
 EXPOSE 3000
-# Aplica migraciones pendientes (conexión directa) y levanta la API.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]
+# Aplica migraciones solo si hay pendientes y levanta la API (scripts/start.mjs).
+CMD ["node", "scripts/start.mjs"]

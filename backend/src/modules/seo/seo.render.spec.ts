@@ -1,4 +1,4 @@
-import { buildSitemap, clip, courseJsonLd, legacyCourseTarget, renderCoursePage, type SeoCourse } from './seo.render';
+import { buildSitemap, clip, courseJsonLd, injectCatalog, legacyCourseTarget, portalPageFor, renderCoursePage, type SeoCourse } from './seo.render';
 
 const SITE = 'https://www.emcacademy.pe';
 const TEMPLATE = `<!DOCTYPE html><html lang="es"><head>
@@ -109,5 +109,28 @@ describe('legacyCourseTarget', () => {
     expect(legacyCourseTarget('/programa.html', undefined)).toBeNull();
     expect(legacyCourseTarget('/programa.html', ['a', 'b'])).toBeNull();
     expect(legacyCourseTarget('/programa.html', '//evil.com')).toBeNull();
+  });
+});
+
+describe('portalPageFor', () => {
+  it('reconoce las páginas del portal con y sin .html', () => {
+    expect(portalPageFor('/')).toBe('index.html');
+    expect(portalPageFor('/programas')).toBe('programas.html');
+    expect(portalPageFor('/kids-teens.html')).toBe('kids-teens.html');
+  });
+  it('deja pasar el campus, archivos y rutas desconocidas', () => {
+    expect(portalPageFor('/campus/login.html')).toBeNull();
+    expect(portalPageFor('/css/styles.css')).toBeNull();
+    expect(portalPageFor('/programa.html')).toBeNull();
+    expect(portalPageFor('/../etc/passwd')).toBeNull();
+  });
+});
+
+describe('injectCatalog', () => {
+  it('agrega el catálogo como bloque JSON en <head> sin permitir cerrar la etiqueta', () => {
+    const out = injectCatalog('<html><head><title>x</title></head><body></body></html>', [{ name: '</script><script>alert(1)</script>' }]);
+    const m = out.match(/<script type="application\/json" id="emc-catalog">(.*?)<\/script>\n<\/head>/);
+    expect(m).not.toBeNull();
+    expect(JSON.parse(m![1])[0].name).toBe('</script><script>alert(1)</script>');
   });
 });

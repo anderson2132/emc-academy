@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { existsSync } from 'node:fs';
@@ -11,6 +12,8 @@ import { canonicalHost } from './common/security/canonical-host.middleware';
 import { originCheck } from './common/security/origin-check.middleware';
 import { PUBLIC_DIR } from './common/public-dir';
 import { legacyCourseRedirect } from './modules/seo/legacy-course-redirect.middleware';
+import { portalPages } from './modules/seo/portal-pages.middleware';
+import { CourseContentService } from './modules/courses/course-content.service';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -22,6 +25,8 @@ async function bootstrap() {
   app.set('trust proxy', 1);
   // Dirección principal: p. ej. emcacademy.pe y el host *.azurecontainerapps.io → www.emcacademy.pe.
   app.use(canonicalHost(config.get<string>('CANONICAL_HOST'), config.get<string[]>('REDIRECT_HOSTS') ?? []));
+  // gzip/brotli para HTML, CSS, JS y JSON (las imágenes ya vienen comprimidas).
+  app.use(compression());
   app.use(helmet());
   app.use(cookieParser());
   app.use(originCheck(origins));
@@ -36,7 +41,19 @@ async function bootstrap() {
   if (existsSync(publicDir)) {
     // Links viejos de cursos (programa.html?c=…) → URL limpia /cursos/<slug> (SeoController).
     app.use(legacyCourseRedirect());
-    app.useStaticAssets(publicDir, { index: 'index.html', extensions: ['html'], maxAge: '5m' });
+    // Páginas del portal con el catálogo de cursos incluido (sin esperar a /courses).
+    app.use(portalPages(app.get(CourseContentService), publicDir));
+    app.useStaticAssets(publicDir, {
+      index: 'index.html',
+      extensions: ['html'],
+      // CSS/JS llevan ?v=<versión> en el HTML: cambian de URL en cada actualización → caché de 1 año.
+      setHeaders: (res, filePath) => {
+        const url = (res as unknown as { req?: { originalUrl?: string } }).req?.originalUrl ?? '';
+        if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+        else if (/[?&]v=/.test(url) || /[\\/]fonts[\\/]/.test(filePath)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else res.setHeader('Cache-Control', 'public, max-age=86400');
+      },
+    });
     Logger.log(`Sirviendo frontend desde ${publicDir}`, 'Bootstrap');
   }
 

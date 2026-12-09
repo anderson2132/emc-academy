@@ -57,6 +57,11 @@ param apiImage string = ''
 @maxValue(1)
 param apiMinReplicas int = 0
 
+@description('Horario en que la API queda encendida aunque no haya visitas (sin arranque en frío). Vacío = se apaga sin tráfico todo el día.')
+param apiWarmStart string = '0 7 * * *'
+param apiWarmEnd string = '0 23 * * *'
+param apiWarmTimezone string = 'America/Lima'
+
 @description('Dirección principal propia (p. ej. www.emcacademy.pe). Vacío = la de la Container App.')
 param customDomain string = ''
 
@@ -397,9 +402,12 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
       scale: {
         minReplicas: apiMinReplicas
         maxReplicas: 1 // una sola réplica: el rate limit (Throttler) vive en memoria
-        rules: [
+        rules: concat([
           { name: 'http', http: { metadata: { concurrentRequests: '50' } } }
-        ]
+        ], empty(apiWarmStart) ? [] : [
+          // Encendida de 7:00 a 23:00 (Lima): ~US$6/mes en reposo; de madrugada vuelve a 0.
+          { name: 'horario-lima', custom: { type: 'cron', metadata: { timezone: apiWarmTimezone, start: apiWarmStart, end: apiWarmEnd, desiredReplicas: '1' } } }
+        ])
       }
     }
   }

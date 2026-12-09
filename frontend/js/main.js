@@ -189,7 +189,8 @@
           <a href="${R}programas.html" class="btn btn-primary">Ver todos los programas</a></div></section>`;
         return;
       }
-      document.title = `${c.name} | EMC Academy`;
+      // En /cursos/<slug> el servidor ya puso el título para buscadores; aquí solo en la copia estática.
+      if (!document.body.dataset.slug) document.title = `${c.name} | EMC Academy`;
       const back = c.line === 'kids'
         ? `<a href="${R}kids-teens.html">Kids & Teens</a>`
         : `<a href="${R}programas.html">Programas</a>`;

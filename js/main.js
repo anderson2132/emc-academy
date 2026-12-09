@@ -65,7 +65,7 @@
           ${c.image
             // Tarjeta: versión de 640 px; la de 1200 px solo en pantallas de alta densidad que la necesiten.
             ? `<img src="${esc(c.imageCard || c.image)}"${c.imageCard && c.imageCard !== c.image ? ` srcset="${esc(c.imageCard)} 640w, ${esc(c.image)} 1200w" sizes="(max-width: 640px) 100vw, 400px"` : ''} alt="${esc(c.imageAlt || c.name)}" loading="lazy" decoding="async" width="1200" height="675">`
-            : `<i class="${c.icon}" aria-hidden="true"></i>`}
+            : `<i class="${esc(c.icon)}" aria-hidden="true"></i>`}
           ${level}
         </div>
         <div class="course-body">
@@ -113,7 +113,7 @@
   function upcomingRow(c) {
     return `
       <li class="upcoming-row">
-        <div class="upcoming-icon area-${c.area}"><i class="${c.icon}" aria-hidden="true"></i></div>
+        <div class="upcoming-icon area-${c.area}"><i class="${esc(c.icon)}" aria-hidden="true"></i></div>
         <div class="upcoming-info">
           <h3>${esc(c.name)}</h3>
           <p>${esc(c.tag)} · ${durationText(c)}${fmt(c).perWeek ? ` · ${fmt(c).perWeek} por semana` : ''}</p>
@@ -201,7 +201,7 @@
           <div class="container">
             <nav class="breadcrumb" aria-label="Ruta"><a href="${R}index.html">Inicio</a><span>/</span>${back}<span>/</span><span>${esc(c.name)}</span></nav>
             <div class="program-hero-inner">
-              <div class="program-hero-icon"><i class="${c.icon}" aria-hidden="true"></i></div>
+              <div class="program-hero-icon"><i class="${esc(c.icon)}" aria-hidden="true"></i></div>
               <div>
                 <span class="eyebrow">${esc(c.tag)}</span>
                 <h1>${esc(c.name)}</h1>

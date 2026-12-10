@@ -903,5 +903,8 @@ body.console-mode .campus > .container { max-width: none; padding: 0; }
 .teacher-photo.sm { width: 72px; height: 72px; margin: 0; flex-shrink: 0; font-size: 1.5rem; }
 .full-row { grid-column: 1 / -1; }
 .teacher-photo.xs { width: 40px; height: 40px; margin: 0; font-size: 1rem; border-width: 1px; }
+#pt-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#pt-form legend { padding: 0; margin-bottom: .35rem; font-weight: 600; }
 .pt-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .4rem 1rem; margin-top: .35rem; }
-.pt-photo-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+/* Foto del docente en el panel: vista previa cuadrada (se recorta así en la web). */
+.teacher-photo-preview { aspect-ratio: 1 / 1; max-width: 240px; }

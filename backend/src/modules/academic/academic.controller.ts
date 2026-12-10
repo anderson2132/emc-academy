@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, P
 import { ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AcademicService } from './academic.service';
+import { CourseContentService } from '../courses/course-content.service';
 import { AssignUserDto, CreateGroupDto, DeleteDto, UpdateGroupDto } from './dto';
 import { CurrentUser, Roles } from '../../common/auth/decorators';
 import type { AuthUser } from '../../common/auth/auth-user';
@@ -11,7 +12,15 @@ import type { AuthUser } from '../../common/auth/auth-user';
 @Roles('ADMIN')
 @Controller('admin')
 export class AdminAcademicController {
-  constructor(private readonly academic: AcademicService) {}
+  constructor(
+    private readonly academic: AcademicService,
+    private readonly courses: CourseContentService,
+  ) {}
+
+  /** Los grupos definen el "Próximo inicio" del portal: tras cambiarlos, el catálogo se actualiza al instante. */
+  private refreshPortal<T>(p: Promise<T>): Promise<T> {
+    return p.finally(() => this.courses.invalidatePublic());
+  }
 
   @Get('summary')
   summary() {
@@ -25,7 +34,7 @@ export class AdminAcademicController {
 
   @Patch('groups/:id')
   updateGroup(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateGroupDto, @Req() req: Request) {
-    return this.academic.updateGroup(admin, id, dto, req.ip);
+    return this.refreshPortal(this.academic.updateGroup(admin, id, dto, req.ip));
   }
 
   @Get('groups/:id/deletion-impact')
@@ -36,7 +45,7 @@ export class AdminAcademicController {
   @HttpCode(200)
   @Post('groups/:id/delete')
   deleteGroup(@CurrentUser() admin: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: DeleteDto, @Req() req: Request) {
-    return this.academic.deleteGroup(admin, id, dto, req.ip);
+    return this.refreshPortal(this.academic.deleteGroup(admin, id, dto, req.ip));
   }
 
   @Get('courses/:id/deletion-impact')
@@ -52,7 +61,7 @@ export class AdminAcademicController {
 
   @Post('groups')
   createGroup(@CurrentUser() admin: AuthUser, @Body() dto: CreateGroupDto, @Req() req: Request) {
-    return this.academic.createGroup(admin, dto, req.ip);
+    return this.refreshPortal(this.academic.createGroup(admin, dto, req.ip));
   }
 
   @Get('groups/:id')

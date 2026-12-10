@@ -7,6 +7,7 @@ import {
   COURSE_ICONS, COURSE_IMAGE_RULES, readImageInfo, slugifyCourse, validateCourseImage, validatePricing, type PaymentPlan,
 } from '../../common/content/course-content.policy';
 import { optimizeCourseImage } from '../../common/content/course-image.optimize';
+import { nextStarts } from '../../common/content/next-starts';
 import type { CreateCourseDto, UpdateCourseContentDto } from './dto';
 
 /** Lo que el portal necesita de cada curso (sin datos internos). */
@@ -17,9 +18,17 @@ const PUBLIC_SELECT = {
   priceCents: true, regularPriceCents: true, discountLabel: true, paymentPlans: true, currency: true, sortOrder: true,
   modules: { select: { position: true, title: true }, orderBy: { position: 'asc' } },
   image: { select: { alt: true, updatedAt: true, mime: true } },
+  // Próximos grupos (fecha de inicio y horario): el portal los muestra como "Próximo inicio".
+  groups: {
+    where: { deletedAt: null, status: { in: ['PLANNED', 'ENROLLING'] } },
+    orderBy: { startDate: 'asc' },
+    take: 6,
+    select: { startDate: true, schedule: true },
+  },
 } as const satisfies Prisma.CourseSelect;
 
 type PublicRow = Prisma.CourseGetPayload<{ select: typeof PUBLIC_SELECT }>;
+
 
 const trimOrNull = (v: string | null | undefined) => (v === undefined ? undefined : v === null ? null : v.trim() || null);
 
@@ -77,10 +86,11 @@ export class CourseContentService implements OnApplicationBootstrap {
   }
 
   private toPublic(r: PublicRow) {
-    const { image, ...rest } = r;
+    const { image, groups, ...rest } = r;
     const v = image?.updatedAt.getTime();
     return {
       ...rest,
+      nextStarts: nextStarts(groups),
       paymentPlans: (r.paymentPlans ?? []) as unknown as PaymentPlan[],
       imageUrl: image ? `/courses/${r.slug}/image?v=${v}` : null,
       // Tarjetas del catálogo: versión de 640 px (solo existe tras convertir a WebP).

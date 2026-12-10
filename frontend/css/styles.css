@@ -624,6 +624,15 @@ h1, h2, h3, h4 {
 }
 .whatsapp-float:hover { transform: scale(1.08); }
 
+/* Footer: contacto y enlaces legales */
+.footer-contact li a, .footer-contact li span { display: inline-flex; gap: .55rem; align-items: baseline; font-size: .9rem; color: var(--text-dim); word-break: break-word; }
+.footer-contact i { width: 16px; color: var(--cyan); }
+.footer-contact .fa-whatsapp { color: var(--whatsapp); }
+.footer-legal { display: flex; flex-wrap: wrap; gap: 1.25rem; }
+.footer-legal a { color: var(--text-dim); }
+.footer-legal a:hover { color: #fff; }
+.libro-link { display: inline-flex; gap: .4rem; align-items: center; padding: .3rem .75rem; border: 1px solid #3a3b58; border-radius: 8px; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
@@ -870,3 +879,13 @@ body.console-mode .campus > .container { max-width: none; padding: 0; }
   .plan-row .plan-sum { margin-left: 0; width: 100%; }
 }
 .nowrap { white-space: nowrap; }
+
+/* Libro de Reclamaciones (campus) */
+.complaint-item { border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: .75rem; background: var(--surface); }
+.complaint-item summary { cursor: pointer; padding: .9rem 1rem; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; }
+.complaint-meta { display: inline-flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+.complaint-body { padding: 0 1rem 1rem; }
+.complaint-body h3 { font-size: .95rem; margin: 1rem 0 .35rem; }
+.complaint-reply { margin-top: 1rem; display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
+.complaint-reply .field { width: 100%; }
+.pre-wrap { white-space: pre-wrap; }

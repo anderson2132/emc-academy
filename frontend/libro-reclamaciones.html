@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Libro de Reclamaciones | EMC Academy</title>
+  <meta name="description" content="Libro de Reclamaciones virtual de EMC Academy: registra tu reclamo o queja y recibe una copia por correo.">
+  <link rel="canonical" href="https://www.emcacademy.pe/libro-reclamaciones.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="EMC Academy">
+  <meta property="og:locale" content="es_PE">
+  <meta property="og:title" content="Libro de Reclamaciones | EMC Academy">
+  <meta property="og:description" content="Libro de Reclamaciones virtual de EMC Academy: registra tu reclamo o queja y recibe una copia por correo.">
+  <meta property="og:url" content="https://www.emcacademy.pe/libro-reclamaciones.html">
+  <meta property="og:image" content="https://www.emcacademy.pe/assets/img/og-emc-academy.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="EMC Academy — Formación tecnológica online en vivo">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/jpeg" href="assets/img/isotipo.jpeg">
+  <link rel="preload" href="assets/fonts/inter-latin-v21.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/sora-latin-v17.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" as="style" crossorigin="anonymous">
+  <link rel="stylesheet" href="css/fonts.css?v=20261210a">
+  <link rel="stylesheet" href="css/styles.css?v=20261210a">
+<link rel="stylesheet" href="css/theme-portal.css?v=20261210a">
+</head>
+<body data-page="libro" data-root="">
+<main id="main">
+  <section class="page-hero">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Ruta"><a href="index.html">Inicio</a><span>/</span><span>Libro de Reclamaciones</span></nav>
+      <span class="eyebrow">Atención al consumidor</span>
+      <h1>Libro de Reclamaciones</h1>
+      <p class="lead">Conforme a lo establecido en el Código de Protección y Defensa del Consumidor, contamos con un Libro de Reclamaciones virtual a tu disposición.</p>
+    </div>
+  </section>
+
+  <section class="section light">
+    <div class="container legal-wrap">
+      <div class="complaint-provider" id="lr-provider" aria-live="polite">
+        <div><span>Proveedor</span><strong data-prov="name">EMC Academy</strong></div>
+        <div><span>RUC</span><strong data-prov="ruc">Por confirmar</strong></div>
+        <div><span>Domicilio</span><strong data-prov="address">Por confirmar</strong></div>
+        <div><span>Fecha</span><strong id="lr-date"></strong></div>
+      </div>
+
+      <form class="form-card complaint-form" id="complaint-form" novalidate>
+        <fieldset>
+          <legend><span class="step-n">1</span> Identificación del consumidor reclamante</legend>
+          <div class="form-grid">
+            <div class="field full"><label for="lr-name">Nombres y apellidos</label><input id="lr-name" name="fullName" required minlength="3" maxlength="120" autocomplete="name"></div>
+            <div class="field"><label for="lr-doctype">Tipo de documento</label>
+              <select id="lr-doctype" name="documentType" required><option value="DNI">DNI</option><option value="CE">Carné de extranjería</option><option value="PASAPORTE">Pasaporte</option></select></div>
+            <div class="field"><label for="lr-docnum">Número de documento</label><input id="lr-docnum" name="documentNumber" required pattern="[A-Za-z0-9-]{6,15}" maxlength="15"></div>
+            <div class="field full"><label for="lr-address">Domicilio</label><input id="lr-address" name="address" required minlength="5" maxlength="200" autocomplete="street-address"></div>
+            <div class="field"><label for="lr-phone">Teléfono</label><input id="lr-phone" name="phone" type="tel" required pattern="[0-9 +]{7,15}" autocomplete="tel"></div>
+            <div class="field"><label for="lr-email">Correo electrónico</label><input id="lr-email" name="email" type="email" required maxlength="254" autocomplete="email"></div>
+            <label class="field-check full"><input type="checkbox" id="lr-minor" name="isMinor"> <span>El consumidor es menor de edad.</span></label>
+            <div class="field full" id="lr-guardian-field" hidden><label for="lr-guardian">Nombre del padre, madre o apoderado</label><input id="lr-guardian" name="guardianName" minlength="3" maxlength="120"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span class="step-n">2</span> Identificación del bien contratado</legend>
+          <div class="form-grid">
+            <div class="field full radio-row" role="radiogroup" aria-label="Tipo de bien">
+              <label class="radio-pill"><input type="radio" name="itemType" value="SERVICIO" checked> <span>Servicio</span></label>
+              <label class="radio-pill"><input type="radio" name="itemType" value="PRODUCTO"> <span>Producto</span></label>
+            </div>
+            <div class="field"><label for="lr-item">Curso o servicio</label><input id="lr-item" name="itemDescription" required minlength="3" maxlength="200" list="lr-courses" placeholder="Ej.: Programación con Python"><datalist id="lr-courses"></datalist></div>
+            <div class="field"><label for="lr-amount">Monto reclamado (S/) <span class="muted">(opcional)</span></label><input id="lr-amount" name="amount" inputmode="decimal" placeholder="0.00"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend><span class="step-n">3</span> Detalle de la reclamación y pedido del consumidor</legend>
+          <div class="form-grid">
+            <div class="field full kind-row" role="radiogroup" aria-label="Tipo de reclamación">
+              <label class="kind-card"><input type="radio" name="kind" value="RECLAMO" checked>
+                <span><strong>Reclamo</strong><small>Disconformidad relacionada con el servicio o producto.</small></span></label>
+              <label class="kind-card"><input type="radio" name="kind" value="QUEJA">
+                <span><strong>Queja</strong><small>Malestar o descontento con la atención al público, no relacionado con el servicio.</small></span></label>
+            </div>
+            <div class="field full"><label for="lr-detail">Detalle</label><textarea id="lr-detail" name="detail" required minlength="10" maxlength="3000" rows="5"></textarea></div>
+            <div class="field full"><label for="lr-request">Pedido</label><textarea id="lr-request" name="request" required minlength="5" maxlength="1500" rows="3" placeholder="¿Qué solución esperas?"></textarea></div>
+          </div>
+        </fieldset>
+
+        <div class="form-grid">
+          <label class="field-check full"><input type="checkbox" name="truthful" required> <span>Declaro que los datos consignados son verdaderos.</span></label>
+          <label class="field-check full"><input type="checkbox" name="privacy" required> <span>Acepto la <a href="privacidad.html">política de privacidad</a> para la atención de mi reclamo.</span></label>
+          <div class="alert alert-danger full" id="lr-error" hidden role="alert"></div>
+          <div class="full"><button type="submit" class="btn btn-primary btn-block" id="lr-submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar hoja de reclamación</button></div>
+        </div>
+      </form>
+
+      <div class="form-card complaint-done" id="complaint-done" hidden tabindex="-1">
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <h2>Recibimos tu hoja de reclamación</h2>
+        <p>Número: <strong id="lr-code"></strong></p>
+        <p>Enviamos una copia a <strong id="lr-sent-to"></strong>. Te responderemos por correo a más tardar el <strong id="lr-due"></strong>.</p>
+      </div>
+
+      <div class="legal-notes">
+        <p><strong>Reclamo:</strong> disconformidad relacionada con los productos o servicios. <strong>Queja:</strong> disconformidad no relacionada con los productos o servicios, o malestar o descontento respecto a la atención al público.</p>
+        <p>El proveedor deberá dar respuesta al reclamo o queja en un plazo no mayor a quince (15) días hábiles.</p>
+        <p>La formulación del reclamo no impide acudir a otras vías de solución de controversias ni es requisito previo para interponer una denuncia ante el INDECOPI.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="js/data.js?v=20261210a"></script>
+<script src="js/catalog.js?v=20261210a"></script>
+<script src="js/layout.js?v=20261210a"></script>
+<script src="js/main.js?v=20261210a"></script>
+<script src="js/complaints.js?v=20261210a"></script>
+</body>
+</html>

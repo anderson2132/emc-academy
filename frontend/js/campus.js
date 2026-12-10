@@ -273,7 +273,8 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           { id: 'prematriculas', icon: 'fa-user-clock', label: 'Prematrículas', badge: s => s.claimedPreEnrollments, blocks: () => [preEnrollmentsBlock()] },
           { id: 'grupos', icon: 'fa-layer-group', label: 'Grupos y pagos', badge: s => s.overdueCount, badgeType: 'danger', blocks: () => [enrollmentRequestsBlock(), groupsBlock()] },
           { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(true)] },
-          { id: 'usuarios', icon: 'fa-users', label: 'Usuarios y roles', blocks: () => [usersBlock()] }
+          { id: 'usuarios', icon: 'fa-users', label: 'Usuarios y roles', blocks: () => [usersBlock()] },
+          { id: 'reclamaciones', icon: 'fa-book-open-reader', label: 'Libro de Reclamaciones', badge: s => s.pendingComplaints, badgeType: 'danger', blocks: () => [complaintsBlock()] }
         ]
       });
     }
@@ -1643,6 +1644,71 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
       }));
       box.querySelectorAll('[data-pre-cancel]').forEach(b => b.addEventListener('click', () => {
         if (confirm('¿Anular esta prematrícula?')) run(() => api(`/admin/pre-enrollments/${b.dataset.preCancel}/cancel`, { method: 'POST' }));
+      }));
+    } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
+  }
+
+  /* ----- Admin: Libro de Reclamaciones ----- */
+  function complaintsBlock() {
+    return {
+      html: `
+        <section class="panel-card">
+          <div class="panel-card-head"><h2><i class="fa-solid fa-book-open-reader" aria-hidden="true"></i> Libro de Reclamaciones</h2></div>
+          <p class="muted" style="margin-bottom:1rem">Hojas enviadas desde el portal. La ley exige responder en un máximo de 15 días hábiles; la respuesta se envía por correo al consumidor y no se puede editar después.</p>
+          <div id="complaints-box"><p class="muted">Cargando…</p></div>
+        </section>`,
+      init() { loadComplaints(); }
+    };
+  }
+
+  async function loadComplaints() {
+    const box = $('#complaints-box');
+    if (!box) return;
+    try {
+      const list = await api('/admin/complaints');
+      if (!list.length) { box.innerHTML = '<p class="muted">No hay hojas de reclamación.</p>'; return; }
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Lima' });
+      const docLabel = { DNI: 'DNI', CE: 'CE', PASAPORTE: 'Pasaporte' };
+      box.innerHTML = list.map(c => {
+        const late = c.status === 'RECEIVED' && c.dueDate < today;
+        const state = c.status === 'ANSWERED' ? pill(['Respondida', 'success']) : pill([late ? 'Plazo vencido' : 'Por responder', late ? 'danger' : 'warning']);
+        return `
+          <details class="complaint-item"${c.status === 'RECEIVED' ? ' open' : ''}>
+            <summary>
+              <strong>N.° ${esc(c.code)}</strong> · ${c.kind === 'RECLAMO' ? 'Reclamo' : 'Queja'} · ${esc(c.fullName)}
+              <span class="complaint-meta">${state} <span class="muted small">Recibida ${new Date(c.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })} · responder hasta ${fmtDay(c.dueDate)}</span></span>
+            </summary>
+            <div class="complaint-body">
+              <ul class="method-list">
+                <li class="method-row"><span><strong>Documento</strong></span><span>${esc(docLabel[c.documentType] || c.documentType)} ${esc(c.documentNumber)}</span></li>
+                <li class="method-row"><span><strong>Contacto</strong></span><span>${esc(c.email)} · ${esc(c.phone)}</span></li>
+                <li class="method-row"><span><strong>Domicilio</strong></span><span>${esc(c.address)}</span></li>
+                ${c.isMinor ? `<li class="method-row"><span><strong>Menor de edad</strong></span><span>Apoderado: ${esc(c.guardianName || '—')}</span></li>` : ''}
+                <li class="method-row"><span><strong>${c.itemType === 'PRODUCTO' ? 'Producto' : 'Servicio'}</strong></span><span>${esc(c.itemDescription)}${c.amountCents != null ? ` · ${soles(c.amountCents)}` : ''}</span></li>
+              </ul>
+              <h3>Detalle</h3><p class="pre-wrap">${esc(c.detail)}</p>
+              <h3>Pedido</h3><p class="pre-wrap">${esc(c.request)}</p>
+              ${c.status === 'ANSWERED'
+                ? `<h3>Respuesta</h3><p class="pre-wrap">${esc(c.response)}</p><p class="muted small">Respondida el ${new Date(c.respondedAt).toLocaleString('es-PE')}${c.respondedBy ? ` por ${esc(c.respondedBy.fullName)}` : ''}.</p>`
+                : `<form class="complaint-reply" data-complaint="${c.id}" novalidate>
+                    <div class="field"><label for="cr-${c.id}">Respuesta (se envía por correo a ${esc(c.email)})</label>
+                      <textarea id="cr-${c.id}" name="response" rows="5" minlength="10" maxlength="5000" required></textarea></div>
+                    <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Enviar respuesta</button>
+                    <div class="alert" hidden></div>
+                  </form>`}
+            </div>
+          </details>`;
+      }).join('');
+      box.querySelectorAll('.complaint-reply').forEach(f => f.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (!f.reportValidity()) return;
+        if (!confirm('¿Enviar esta respuesta al consumidor? No se podrá modificar después.')) return;
+        setBusy(f, true);
+        try {
+          await api(`/admin/complaints/${f.dataset.complaint}/respond`, { method: 'POST', body: { response: f.response.value.trim() } });
+          consoleRefresh(); loadComplaints();
+        } catch (err) { showMsg(f.querySelector('.alert'), 'danger', esc(err.message)); }
+        finally { setBusy(f, false); }
       }));
     } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
   }

@@ -43,6 +43,17 @@ enum EmailTokenType {
   RESET_PASSWORD
 }
 
+/// Libro de Reclamaciones (Código de Protección y Defensa del Consumidor, Perú)
+enum ComplaintKind {
+  RECLAMO // disconformidad con el servicio contratado
+  QUEJA // malestar con la atención (no relacionado con el servicio)
+}
+
+enum ComplaintStatus {
+  RECEIVED
+  ANSWERED
+}
+
 enum RequestStatus {
   PENDING
   APPROVED
@@ -178,6 +189,7 @@ model User {
   recordingViews  RecordingView[]
 
   @@map("users")
+  complaintsAnswered Complaint[] @relation("ComplaintResponder")
 }
 
 model UserRole {
@@ -674,4 +686,44 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+// ───────────────────── Libro de Reclamaciones ─────────────────────
+
+/// Hoja de reclamación virtual. Se numera de forma correlativa (code = "2026-000001")
+/// y se responde por correo en un plazo máximo de 15 días hábiles.
+model Complaint {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  number          Int             @unique @default(autoincrement())
+  code            String          @unique
+  kind            ComplaintKind
+  status          ComplaintStatus @default(RECEIVED)
+  // Consumidor
+  fullName        String          @map("full_name")
+  documentType    DocumentType    @map("document_type")
+  documentNumber  String          @map("document_number")
+  address         String
+  phone           String
+  email           String
+  isMinor         Boolean         @default(false) @map("is_minor")
+  guardianName    String?         @map("guardian_name")
+  // Bien contratado
+  itemType        String          @map("item_type") // SERVICIO | PRODUCTO
+  itemDescription String          @map("item_description")
+  amountCents     Int?            @map("amount_cents")
+  // Detalle
+  detail          String
+  request         String
+  // Respuesta del proveedor
+  dueDate         DateTime        @map("due_date") @db.Date
+  response        String?
+  respondedAt     DateTime?       @map("responded_at")
+  respondedById   String?         @map("responded_by") @db.Uuid
+  ip              String?
+  createdAt       DateTime        @default(now()) @map("created_at")
+  updatedAt       DateTime        @updatedAt @map("updated_at")
+  respondedBy     User?           @relation("ComplaintResponder", fields: [respondedById], references: [id])
+
+  @@index([status])
+  @@map("complaints")
 }

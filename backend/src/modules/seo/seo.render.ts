@@ -16,6 +16,9 @@ export const STATIC_PAGES: { path: string; priority: string; changefreq: string 
   { path: '/docentes.html', priority: '0.6', changefreq: 'monthly' },
   { path: '/nosotros.html', priority: '0.6', changefreq: 'monthly' },
   { path: '/contacto.html', priority: '0.5', changefreq: 'yearly' },
+  { path: '/libro-reclamaciones.html', priority: '0.3', changefreq: 'yearly' },
+  { path: '/privacidad.html', priority: '0.2', changefreq: 'yearly' },
+  { path: '/terminos.html', priority: '0.2', changefreq: 'yearly' },
 ];
 
 export interface SeoCourse {
@@ -170,6 +173,7 @@ export function legacyCourseTarget(path: string, slug: unknown): string | null {
 /** Páginas públicas que reciben el catálogo dentro del HTML (el campus no lo necesita). */
 export const PORTAL_PAGES = new Set([
   'index.html', 'programas.html', 'kids-teens.html', 'proximos-inicios.html', 'docentes.html', 'nosotros.html', 'contacto.html',
+  'libro-reclamaciones.html', 'privacidad.html', 'terminos.html',
 ]);
 
 /** "/" → index.html, "/programas" → programas.html; null si no es una página del portal. */

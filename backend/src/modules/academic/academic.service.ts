@@ -347,7 +347,7 @@ export class AcademicService {
   async adminSummary() {
     const now = new Date();
     const liveGroup = { deletedAt: null, status: { notIn: ['CANCELLED' as const] } };
-    const [pendingAccounts, pendingLinks, claimedPre, pendingPre, openGroups, inProgressGroups, enrollments, legacyRequests] = await Promise.all([
+    const [pendingAccounts, pendingLinks, claimedPre, pendingPre, openGroups, inProgressGroups, enrollments, legacyRequests, pendingComplaints] = await Promise.all([
       this.prisma.accountRequest.count({ where: { status: 'PENDING' } }),
       this.prisma.studentGuardian.count({ where: { status: 'PENDING_ADMIN' } }),
       this.prisma.preEnrollment.count({ where: { status: 'CLAIMED', group: { deletedAt: null } } }),
@@ -364,6 +364,7 @@ export class AcademicService {
         },
       }),
       this.prisma.enrollment.count({ where: { status: { in: ['REQUESTED', 'PENDING_GUARDIAN'] }, group: { deletedAt: null } } }),
+      this.prisma.complaint.count({ where: { status: 'RECEIVED' } }),
     ]);
 
     const current = enrollments.filter((e) => contentDeadline(e.group.endDate) >= now);
@@ -391,6 +392,7 @@ export class AcademicService {
       claimedPreEnrollments: claimedPre,
       pendingPreEnrollments: pendingPre,
       legacyRequests,
+      pendingComplaints,
       openGroups,
       inProgressGroups,
       activeEnrollments: current.length,

@@ -1651,6 +1651,8 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
   }
 
   /* ----- Docentes del portal (ADMIN y CONTENT_EDITOR) ----- */
+  // Igual que TEACHER_PHOTO_RULES del backend (que es quien valida de verdad).
+  const PT_PHOTO = { formats: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 2 * 1024 * 1024, minSide: 300, maxSide: 6000, output: 480 };
   function portalTeachersBlock() {
     return {
       html: `
@@ -1669,15 +1671,30 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
             <div class="field"><label for="pt-order">Orden <span class="muted">(menor = primero)</span></label><input id="pt-order" name="sortOrder" type="number" min="0" max="9999" value="100"></div>
             <fieldset class="field full"><legend class="muted small">Cursos que dicta</legend><div class="pt-courses" id="pt-courses"></div></fieldset>
             <label class="field-check full"><input type="checkbox" name="published"> <span>Publicado (visible en la página)</span></label>
-            <div class="field full" id="pt-photo-field" hidden>
-              <label for="pt-photo">Foto <span class="muted">(JPG, PNG o WebP, máx. 2 MB; se recorta cuadrada)</span></label>
-              <div class="pt-photo-row"><div class="teacher-photo sm" id="pt-photo-preview"><i class="fa-solid fa-user"></i></div>
-                <input id="pt-photo" type="file" accept="image/jpeg,image/png,image/webp">
-                <button class="btn btn-ghost btn-xs" type="button" id="pt-photo-remove" hidden>Quitar foto</button></div>
-            </div>
             <div class="full"><button class="btn btn-primary" type="submit">Guardar</button> <button class="btn btn-ghost" type="button" id="pt-cancel">Cancelar</button></div>
             <div class="alert full" id="pt-msg" hidden></div>
           </form>
+          <section class="panel-card course-image-card" id="pt-photo-card" hidden>
+            <h3><i class="fa-solid fa-image" aria-hidden="true"></i> Foto del docente</h3>
+            <div class="course-image-layout">
+              <div class="course-image-preview teacher-photo-preview" id="pt-photo-preview"></div>
+              <div>
+                <ul class="image-rules small">
+                  <li><strong>Formato:</strong> JPG, PNG o WebP</li>
+                  <li><strong>Tamaño recomendado:</strong> 600 × 600 px o más, cuadrada o vertical</li>
+                  <li><strong>Mínimo:</strong> ${PT_PHOTO.minSide} × ${PT_PHOTO.minSide} px · <strong>Peso máximo:</strong> 2 MB</li>
+                  <li>Se recorta en cuadrado centrando el rostro: usa una foto de frente, con buena luz y fondo limpio.</li>
+                </ul>
+                <p class="muted small" id="pt-photo-current"></p>
+                <div class="form-grid">
+                  <div class="field full"><label for="pt-photo">Archivo</label><input id="pt-photo" type="file" accept="image/jpeg,image/png,image/webp"><small class="muted" id="pt-photo-info"></small></div>
+                  <div class="full"><button class="btn btn-primary btn-sm" type="button" id="pt-photo-upload">Subir foto</button>
+                    <button class="btn btn-ghost btn-sm btn-danger-ghost" type="button" id="pt-photo-remove" hidden>Quitar foto</button></div>
+                  <div class="alert full" id="pt-photo-msg" hidden></div>
+                </div>
+              </div>
+            </div>
+          </section>
           <div id="pt-box"><p class="muted">Cargando…</p></div>
         </section>`,
       async init() {
@@ -1687,9 +1704,26 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           ? courses.map(c => `<label class="field-check"><input type="checkbox" name="courseSlugs" value="${esc(c.slug)}"> <span>${esc(c.name)}</span></label>`).join('')
           : '<p class="muted small">Aún no hay cursos.</p>';
         let list = [];
+        const card = $('#pt-photo-card'), file = $('#pt-photo'), info = $('#pt-photo-info'), upBtn = $('#pt-photo-upload');
+        const photoMsg = (kind, text) => showMsg($('#pt-photo-msg'), kind, text);
+        // Foto actual (o aviso si no tiene) y botones según el estado.
         const photoPreview = t => {
-          $('#pt-photo-preview').innerHTML = t && t.photoUrl ? `<img src="${esc(API_BASE + t.photoUrl)}" alt="">` : '<i class="fa-solid fa-user"></i>';
-          $('#pt-photo-remove').hidden = !(t && t.photoUrl);
+          const has = !!(t && t.photoUrl);
+          $('#pt-photo-preview').innerHTML = has
+            ? `<img src="${esc(API_BASE + t.photoUrl)}" alt="">`
+            : '<span class="muted small">Sin foto: la web muestra un ícono de persona.</span>';
+          $('#pt-photo-current').textContent = has ? `Actual: ${PT_PHOTO.output} × ${PT_PHOTO.output} px · WEBP (optimizada para la web)` : '';
+          $('#pt-photo-remove').hidden = !has;
+          file.value = ''; info.textContent = ''; info.className = 'muted';
+          upBtn.hidden = !(t && t.id);   // en un docente nuevo la foto se sube al pulsar Guardar
+          if (!(t && t.id)) { info.textContent = 'Elige la foto ahora y se subirá al guardar el docente.'; }
+          $('#pt-photo-msg').hidden = true;
+        };
+        const photoProblems = () => (info.classList.contains('text-danger') ? info.textContent : '');
+        const uploadPhoto = async id => {
+          const fd = new FormData();
+          fd.append('photo', file.files[0]);
+          return api(`/admin/teachers/${id}/photo`, { method: 'PUT', body: fd });
         };
         const open = t => {
           f.reset();
@@ -1701,10 +1735,10 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           f.sortOrder.value = t ? t.sortOrder : 100;
           f.published.checked = !!(t && t.published);
           f.querySelectorAll('[name=courseSlugs]').forEach(cb => { cb.checked = !!(t && t.courseSlugs.includes(cb.value)); });
-          $('#pt-photo-field').hidden = !t;   // la foto se sube después de crear el docente
           photoPreview(t);
           $('#pt-msg').hidden = true;
           f.hidden = false;
+          card.hidden = false;
           f.name.focus();
         };
         const load = async () => {
@@ -1732,15 +1766,17 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
             box.querySelectorAll('[data-pt-del]').forEach(b => b.addEventListener('click', async () => {
               const t = list.find(x => x.id === b.dataset.ptDel);
               if (!confirm(`¿Eliminar a ${t.name} de la página? Esta acción no se puede deshacer.`)) return;
-              try { await api(`/admin/teachers/${t.id}`, { method: 'DELETE' }); if (f.id.value === t.id) f.hidden = true; load(); } catch (err) { alert(err.message); }
+              try { await api(`/admin/teachers/${t.id}`, { method: 'DELETE' }); if (f.id.value === t.id) { f.hidden = true; card.hidden = true; } load(); } catch (err) { alert(err.message); }
             }));
           } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
         };
         $('#pt-new').addEventListener('click', () => open(null));
-        $('#pt-cancel').addEventListener('click', () => { f.hidden = true; });
+        $('#pt-cancel').addEventListener('click', () => { f.hidden = true; card.hidden = true; });
         f.addEventListener('submit', async e => {
           e.preventDefault();
           if (!f.reportValidity()) return;
+          const staged = !f.id.value && file.files[0];
+          if (staged && photoProblems()) return showMsg($('#pt-msg'), 'danger', 'Revisa la foto: ' + esc(photoProblems()));
           const body = {
             name: f.name.value.trim(), title: f.title.value.trim(), bio: f.bio.value.trim(), linkedinUrl: f.linkedinUrl.value.trim(),
             sortOrder: Number(f.sortOrder.value || 100), published: f.published.checked,
@@ -1750,28 +1786,61 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           try {
             const id = f.id.value;
             const t = await api(id ? `/admin/teachers/${id}` : '/admin/teachers', { method: id ? 'PATCH' : 'POST', body });
+            let photoErr = null;
+            if (staged) { try { await uploadPhoto(t.id); } catch (err) { photoErr = err.message; } }
             await load();
-            if (!id) { open(list.find(x => x.id === t.id)); showMsg($('#pt-msg'), 'success', 'Docente creado. Ahora puedes subir su foto.'); }
-            else showMsg($('#pt-msg'), 'success', 'Cambios guardados.');
+            if (!id) {
+              open(list.find(x => x.id === t.id));
+              if (photoErr) showMsg($('#pt-msg'), 'danger', `Docente creado, pero la foto no se pudo subir: ${esc(photoErr)} Puedes intentarlo de nuevo abajo.`);
+              else showMsg($('#pt-msg'), 'success', staged ? 'Docente creado con su foto.' : 'Docente creado. Puedes subir su foto abajo.');
+            } else showMsg($('#pt-msg'), 'success', 'Cambios guardados.');
           } catch (err) { showMsg($('#pt-msg'), 'danger', esc(err.message)); }
           finally { setBusy(f, false); }
         });
-        $('#pt-photo').addEventListener('change', async e => {
-          const file = e.target.files[0];
-          if (!file) return;
-          const fd = new FormData();
-          fd.append('photo', file);
+        // Validación en el navegador (formato, peso, medidas) y vista previa, igual que la imagen de los cursos.
+        file.addEventListener('change', () => {
+          info.textContent = ''; info.className = 'muted'; $('#pt-photo-msg').hidden = true;
+          const fl = file.files[0];
+          if (!fl) return;
+          // Vista previa como data: URL (la CSP del campus permite img-src 'self' data:, no blob:).
+          const reader = new FileReader();
+          reader.onerror = () => { info.textContent = 'No se pudo mostrar la vista previa; al subirla, el servidor la revisará.'; info.className = 'small muted'; };
+          reader.onload = () => {
+            const url = reader.result;
+            const im = new Image();
+            im.onload = () => {
+              const w = im.naturalWidth, h = im.naturalHeight, issues = [];
+              if (!PT_PHOTO.formats.includes(fl.type)) issues.push('formato no admitido');
+              if (fl.size > PT_PHOTO.maxBytes) issues.push(`pesa ${(fl.size / 1024 / 1024).toFixed(1)} MB (máx. 2 MB)`);
+              if (Math.min(w, h) < PT_PHOTO.minSide) issues.push(`es menor que ${PT_PHOTO.minSide} × ${PT_PHOTO.minSide} px`);
+              if (w > PT_PHOTO.maxSide || h > PT_PHOTO.maxSide) issues.push(`supera ${PT_PHOTO.maxSide} × ${PT_PHOTO.maxSide} px`);
+              const hint = !issues.length && w / h > 1.4 ? ' — es muy horizontal: se recortarán los lados' : '';
+              info.textContent = `${w} × ${h} px · ${(fl.size / 1024).toFixed(0)} KB${issues.length ? ` — ${issues.join(', ')}` : ` — ✓ lista para subir${hint}`}`;
+              info.className = issues.length ? 'small text-danger' : 'small text-success';
+              $('#pt-photo-preview').innerHTML = `<img src="${url}" alt="">`;
+            };
+            // Si el navegador no puede mostrarla, no se bloquea: el servidor la valida al subir.
+            im.onerror = () => { info.textContent = `${(fl.size / 1024).toFixed(0)} KB — no se pudo mostrar la vista previa; al subirla, el servidor la revisará.`; info.className = 'small muted'; };
+            im.src = url;
+          };
+          reader.readAsDataURL(fl);
+        });
+        upBtn.addEventListener('click', async () => {
+          if (!file.files[0]) return photoMsg('danger', 'Elige una foto.');
+          if (photoProblems()) return photoMsg('danger', 'Revisa la foto: ' + esc(photoProblems()));
+          upBtn.disabled = true;
           try {
-            const t = await api(`/admin/teachers/${f.id.value}/photo`, { method: 'PUT', body: fd });
-            photoPreview({ ...t, photoUrl: `/teachers/${t.id}/photo?v=${Date.now()}` });
-            showMsg($('#pt-msg'), 'success', 'Foto actualizada.');
-            load();
-          } catch (err) { showMsg($('#pt-msg'), 'danger', esc(err.message)); }
-          e.target.value = '';
+            const t = await uploadPhoto(f.id.value);
+            await load();
+            photoPreview(list.find(x => x.id === t.id) || t);
+            photoMsg('success', 'Foto guardada.');
+          } catch (err) { photoMsg('danger', esc(err.message)); }
+          finally { upBtn.disabled = false; }
         });
         $('#pt-photo-remove').addEventListener('click', async () => {
-          if (!confirm('¿Quitar la foto?')) return;
-          try { const t = await api(`/admin/teachers/${f.id.value}/photo`, { method: 'DELETE' }); photoPreview(t); load(); } catch (err) { alert(err.message); }
+          if (!confirm('¿Quitar la foto? La web mostrará un ícono de persona.')) return;
+          try { await api(`/admin/teachers/${f.id.value}/photo`, { method: 'DELETE' }); await load(); photoPreview(list.find(x => x.id === f.id.value)); }
+          catch (err) { photoMsg('danger', esc(err.message)); }
         });
         load();
       }

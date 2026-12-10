@@ -273,6 +273,7 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
           { id: 'prematriculas', icon: 'fa-user-clock', label: 'Prematrículas', badge: s => s.claimedPreEnrollments, blocks: () => [preEnrollmentsBlock()] },
           { id: 'grupos', icon: 'fa-layer-group', label: 'Grupos y pagos', badge: s => s.overdueCount, badgeType: 'danger', blocks: () => [enrollmentRequestsBlock(), groupsBlock()] },
           { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(true)] },
+          { id: 'docentes-portal', icon: 'fa-chalkboard-user', label: 'Docentes del portal', blocks: () => [portalTeachersBlock()] },
           { id: 'usuarios', icon: 'fa-users', label: 'Usuarios y roles', blocks: () => [usersBlock()] },
           { id: 'reclamaciones', icon: 'fa-book-open-reader', label: 'Libro de Reclamaciones', badge: s => s.pendingComplaints, badgeType: 'danger', blocks: () => [complaintsBlock()] }
         ]
@@ -281,7 +282,8 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
     // Editor de contenido: solo la ficha pública de los cursos (no puede eliminarlos).
     if (has('CONTENT_EDITOR') && !has('ADMIN')) {
       sections.push({ title: 'Contenido', views: [
-        { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(false)] }
+        { id: 'cursos', icon: 'fa-book', label: 'Cursos del portal', blocks: () => [coursesBlock(false)] },
+        { id: 'docentes-portal', icon: 'fa-chalkboard-user', label: 'Docentes del portal', blocks: () => [portalTeachersBlock()] }
       ] });
     }
     if (has('TEACHER')) {
@@ -1646,6 +1648,134 @@ const DEV_MAIL_HINT = (typeof IS_LOCAL !== 'undefined' && IS_LOCAL)
         if (confirm('¿Anular esta prematrícula?')) run(() => api(`/admin/pre-enrollments/${b.dataset.preCancel}/cancel`, { method: 'POST' }));
       }));
     } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
+  }
+
+  /* ----- Docentes del portal (ADMIN y CONTENT_EDITOR) ----- */
+  function portalTeachersBlock() {
+    return {
+      html: `
+        <section class="panel-card">
+          <div class="panel-card-head">
+            <h2><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Docentes del portal</h2>
+            <button class="btn btn-primary btn-sm" id="pt-new"><i class="fa-solid fa-plus"></i> Nuevo docente</button>
+          </div>
+          <p class="muted" style="margin-bottom:1rem">Lo que publiques aquí aparece en la portada, en la página Docentes y en la ficha de los cursos que dicta. Solo se muestran los docentes marcados como <strong>publicados</strong>.</p>
+          <form id="pt-form" class="form-grid group-form" hidden novalidate>
+            <input type="hidden" name="id">
+            <div class="field"><label for="pt-name">Nombre completo</label><input id="pt-name" name="name" minlength="3" maxlength="120" required></div>
+            <div class="field"><label for="pt-title">Especialidad o cargo</label><input id="pt-title" name="title" minlength="3" maxlength="140" required placeholder="Ej.: Ingeniero de software · Python e IA"></div>
+            <div class="field full"><label for="pt-bio">Reseña <span class="muted">(opcional, máx. 1200 caracteres)</span></label><textarea id="pt-bio" name="bio" maxlength="1200" rows="4"></textarea></div>
+            <div class="field"><label for="pt-linkedin">LinkedIn <span class="muted">(opcional)</span></label><input id="pt-linkedin" name="linkedinUrl" type="url" placeholder="https://www.linkedin.com/in/…"></div>
+            <div class="field"><label for="pt-order">Orden <span class="muted">(menor = primero)</span></label><input id="pt-order" name="sortOrder" type="number" min="0" max="9999" value="100"></div>
+            <fieldset class="field full"><legend class="muted small">Cursos que dicta</legend><div class="pt-courses" id="pt-courses"></div></fieldset>
+            <label class="field-check full"><input type="checkbox" name="published"> <span>Publicado (visible en la página)</span></label>
+            <div class="field full" id="pt-photo-field" hidden>
+              <label for="pt-photo">Foto <span class="muted">(JPG, PNG o WebP, máx. 2 MB; se recorta cuadrada)</span></label>
+              <div class="pt-photo-row"><div class="teacher-photo sm" id="pt-photo-preview"><i class="fa-solid fa-user"></i></div>
+                <input id="pt-photo" type="file" accept="image/jpeg,image/png,image/webp">
+                <button class="btn btn-ghost btn-xs" type="button" id="pt-photo-remove" hidden>Quitar foto</button></div>
+            </div>
+            <div class="full"><button class="btn btn-primary" type="submit">Guardar</button> <button class="btn btn-ghost" type="button" id="pt-cancel">Cancelar</button></div>
+            <div class="alert full" id="pt-msg" hidden></div>
+          </form>
+          <div id="pt-box"><p class="muted">Cargando…</p></div>
+        </section>`,
+      async init() {
+        const f = $('#pt-form');
+        const courses = await api('/admin/courses').catch(() => []);
+        $('#pt-courses').innerHTML = courses.length
+          ? courses.map(c => `<label class="field-check"><input type="checkbox" name="courseSlugs" value="${esc(c.slug)}"> <span>${esc(c.name)}</span></label>`).join('')
+          : '<p class="muted small">Aún no hay cursos.</p>';
+        let list = [];
+        const photoPreview = t => {
+          $('#pt-photo-preview').innerHTML = t && t.photoUrl ? `<img src="${esc(API_BASE + t.photoUrl)}" alt="">` : '<i class="fa-solid fa-user"></i>';
+          $('#pt-photo-remove').hidden = !(t && t.photoUrl);
+        };
+        const open = t => {
+          f.reset();
+          f.id.value = t ? t.id : '';
+          f.name.value = t ? t.name : '';
+          f.title.value = t ? t.title : '';
+          f.bio.value = t && t.bio ? t.bio : '';
+          f.linkedinUrl.value = t && t.linkedinUrl ? t.linkedinUrl : '';
+          f.sortOrder.value = t ? t.sortOrder : 100;
+          f.published.checked = !!(t && t.published);
+          f.querySelectorAll('[name=courseSlugs]').forEach(cb => { cb.checked = !!(t && t.courseSlugs.includes(cb.value)); });
+          $('#pt-photo-field').hidden = !t;   // la foto se sube después de crear el docente
+          photoPreview(t);
+          $('#pt-msg').hidden = true;
+          f.hidden = false;
+          f.name.focus();
+        };
+        const load = async () => {
+          const box = $('#pt-box');
+          try {
+            list = await api('/admin/teachers');
+            if (!list.length) { box.innerHTML = '<p class="muted">Aún no hay docentes. Crea el primero con "Nuevo docente".</p>'; return; }
+            const names = Object.fromEntries(courses.map(c => [c.slug, c.name]));
+            box.innerHTML = `<div class="table-wrap"><table class="table">
+              <thead><tr><th></th><th>Docente</th><th>Cursos</th><th>Estado</th><th></th></tr></thead>
+              <tbody>${list.map(t => `<tr>
+                <td><div class="teacher-photo xs">${t.photoUrl ? `<img src="${esc(API_BASE + t.photoUrl)}" alt="">` : '<i class="fa-solid fa-user"></i>'}</div></td>
+                <td><strong>${esc(t.name)}</strong><br><span class="muted small">${esc(t.title)}</span></td>
+                <td class="small">${t.courseSlugs.map(sl => esc(names[sl] || sl)).join('<br>') || '<span class="muted">—</span>'}</td>
+                <td>${pill(t.published ? ['Publicado', 'success'] : ['Oculto', 'muted'])}<br><span class="muted small">Orden ${t.sortOrder}</span></td>
+                <td class="actions"><button class="btn btn-ghost btn-xs" data-pt-edit="${t.id}">Editar</button>
+                  <button class="btn btn-ghost btn-xs" data-pt-toggle="${t.id}">${t.published ? 'Ocultar' : 'Publicar'}</button>
+                  <button class="btn btn-ghost btn-xs" data-pt-del="${t.id}">Eliminar</button></td>
+              </tr>`).join('')}</tbody></table></div>`;
+            box.querySelectorAll('[data-pt-edit]').forEach(b => b.addEventListener('click', () => open(list.find(t => t.id === b.dataset.ptEdit))));
+            box.querySelectorAll('[data-pt-toggle]').forEach(b => b.addEventListener('click', async () => {
+              const t = list.find(x => x.id === b.dataset.ptToggle);
+              try { await api(`/admin/teachers/${t.id}`, { method: 'PATCH', body: { published: !t.published } }); load(); } catch (err) { alert(err.message); }
+            }));
+            box.querySelectorAll('[data-pt-del]').forEach(b => b.addEventListener('click', async () => {
+              const t = list.find(x => x.id === b.dataset.ptDel);
+              if (!confirm(`¿Eliminar a ${t.name} de la página? Esta acción no se puede deshacer.`)) return;
+              try { await api(`/admin/teachers/${t.id}`, { method: 'DELETE' }); if (f.id.value === t.id) f.hidden = true; load(); } catch (err) { alert(err.message); }
+            }));
+          } catch (err) { box.innerHTML = `<p class="text-danger">${esc(err.message)}</p>`; }
+        };
+        $('#pt-new').addEventListener('click', () => open(null));
+        $('#pt-cancel').addEventListener('click', () => { f.hidden = true; });
+        f.addEventListener('submit', async e => {
+          e.preventDefault();
+          if (!f.reportValidity()) return;
+          const body = {
+            name: f.name.value.trim(), title: f.title.value.trim(), bio: f.bio.value.trim(), linkedinUrl: f.linkedinUrl.value.trim(),
+            sortOrder: Number(f.sortOrder.value || 100), published: f.published.checked,
+            courseSlugs: [...f.querySelectorAll('[name=courseSlugs]:checked')].map(cb => cb.value)
+          };
+          setBusy(f, true);
+          try {
+            const id = f.id.value;
+            const t = await api(id ? `/admin/teachers/${id}` : '/admin/teachers', { method: id ? 'PATCH' : 'POST', body });
+            await load();
+            if (!id) { open(list.find(x => x.id === t.id)); showMsg($('#pt-msg'), 'success', 'Docente creado. Ahora puedes subir su foto.'); }
+            else showMsg($('#pt-msg'), 'success', 'Cambios guardados.');
+          } catch (err) { showMsg($('#pt-msg'), 'danger', esc(err.message)); }
+          finally { setBusy(f, false); }
+        });
+        $('#pt-photo').addEventListener('change', async e => {
+          const file = e.target.files[0];
+          if (!file) return;
+          const fd = new FormData();
+          fd.append('photo', file);
+          try {
+            const t = await api(`/admin/teachers/${f.id.value}/photo`, { method: 'PUT', body: fd });
+            photoPreview({ ...t, photoUrl: `/teachers/${t.id}/photo?v=${Date.now()}` });
+            showMsg($('#pt-msg'), 'success', 'Foto actualizada.');
+            load();
+          } catch (err) { showMsg($('#pt-msg'), 'danger', esc(err.message)); }
+          e.target.value = '';
+        });
+        $('#pt-photo-remove').addEventListener('click', async () => {
+          if (!confirm('¿Quitar la foto?')) return;
+          try { const t = await api(`/admin/teachers/${f.id.value}/photo`, { method: 'DELETE' }); photoPreview(t); load(); } catch (err) { alert(err.message); }
+        });
+        load();
+      }
+    };
   }
 
   /* ----- Admin: Libro de Reclamaciones ----- */

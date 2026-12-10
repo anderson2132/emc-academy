@@ -15,6 +15,7 @@ import { GuardiansModule } from './modules/guardians/guardians.module';
 import { SessionsModule } from './modules/sessions/sessions.module';
 import { SeoModule } from './modules/seo/seo.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
+import { TeachersModule } from './modules/teachers/teachers.module';
 import { HealthController } from './modules/health/health.controller';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { RolesGuard } from './common/auth/roles.guard';
@@ -35,6 +36,7 @@ import { RolesGuard } from './common/auth/roles.guard';
     SessionsModule,
     SeoModule,
     ComplaintsModule,
+    TeachersModule,
   ],
   controllers: [HealthController],
   providers: [

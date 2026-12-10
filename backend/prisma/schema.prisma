@@ -727,3 +727,27 @@ model Complaint {
   @@index([status])
   @@map("complaints")
 }
+
+// ───────────────────── Docentes del portal ─────────────────────
+
+/// Ficha pública de un docente (página Docentes, portada y ficha del curso). La edita ADMIN o
+/// CONTENT_EDITOR desde el campus; no depende de que el docente tenga cuenta.
+model PortalTeacher {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  name           String
+  title          String // especialidad o cargo, p. ej. "Ingeniero de software · Python e IA"
+  bio            String?
+  linkedinUrl    String?   @map("linkedin_url")
+  /// Cursos que dicta (slugs): su ficha se muestra en esos cursos.
+  courseSlugs    String[]  @default([]) @map("course_slugs")
+  sortOrder      Int       @default(100) @map("sort_order")
+  published      Boolean   @default(false)
+  /// Foto cuadrada en WebP (480 px), guardada en la BD como las imágenes de los cursos.
+  photo          Bytes?
+  photoUpdatedAt DateTime? @map("photo_updated_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  @@map("portal_teachers")
+}

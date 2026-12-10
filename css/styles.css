@@ -631,7 +631,7 @@ h1, h2, h3, h4 {
 .footer-legal { display: flex; flex-wrap: wrap; gap: 1.25rem; }
 .footer-legal a { color: var(--text-dim); }
 .footer-legal a:hover { color: #fff; }
-.libro-link { display: inline-flex; gap: .4rem; align-items: center; padding: .3rem .75rem; border: 1px solid #3a3b58; border-radius: 8px; }
+.libro-link { display: inline-flex; gap: .4rem; align-items: center; padding: .3rem .75rem; border: 1px solid var(--border); border-radius: 8px; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1080px) {
@@ -889,3 +889,19 @@ body.console-mode .campus > .container { max-width: none; padding: 0; }
 .complaint-reply { margin-top: 1rem; display: flex; flex-direction: column; gap: .6rem; align-items: flex-start; }
 .complaint-reply .field { width: 100%; }
 .pre-wrap { white-space: pre-wrap; }
+
+/* Docentes del portal */
+.teacher-courses { display: flex; flex-wrap: wrap; justify-content: center; gap: .35rem; margin-top: .75rem; }
+.teacher-courses a { display: inline-block; font-size: .75rem; padding: .2rem .6rem; border-radius: 999px; border: 1px solid var(--border); color: var(--text-dim); }
+.teacher-courses a:hover { border-color: var(--blue-light); color: var(--text); }
+.teacher-link { display: inline-flex; align-items: center; gap: .35rem; margin-top: .75rem; font-size: .85rem; font-weight: 600; color: var(--blue-light); }
+.course-teachers { display: flex; flex-direction: column; gap: 1rem; }
+.course-teacher { display: flex; gap: 1rem; align-items: flex-start; }
+.course-teacher strong { display: block; }
+.course-teacher span { display: block; font-size: .85rem; color: var(--cyan); font-weight: 600; }
+.course-teacher p { font-size: .9rem; color: var(--text-dim); margin-top: .35rem; }
+.teacher-photo.sm { width: 72px; height: 72px; margin: 0; flex-shrink: 0; font-size: 1.5rem; }
+.full-row { grid-column: 1 / -1; }
+.teacher-photo.xs { width: 40px; height: 40px; margin: 0; font-size: 1rem; border-width: 1px; }
+.pt-courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .4rem 1rem; margin-top: .35rem; }
+.pt-photo-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }

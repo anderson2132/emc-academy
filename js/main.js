@@ -31,13 +31,6 @@
     const total = (pl.deposit || 0) + pl.n * pl.amount;
     if (total !== p.price) console.warn(`PRICING ${slug}: "${planLabel(pl)}" suma ${total}, no ${p.price}`);
   }));
-  function cardPrice(c) {
-    const p = pricing(c);
-    if (!p.regular) return `<span class="price">${money(p.price)}<small>pago completo</small></span>`;
-    const first = (p.plans || [])[0];
-    return `<span class="price"><s class="price-regular">${money(p.regular)}</s> ${money(p.price)}
-      <small><span class="price-off">${discountPct(p)}% dscto.</span>${first ? ` · o ${planLabel(first)}` : ''}</small></span>`;
-  }
   function enrollPrice(c) {
     const p = pricing(c);
     const plans = [`Pago completo: <strong>${money(p.price)}</strong>`, ...(p.plans || []).map(pl => esc(planLabel(pl)))];
@@ -135,7 +128,6 @@
             <li><i class="fa-regular fa-calendar" aria-hidden="true"></i> Inicio: ${startLabel(c.slug)}</li>
           </ul>
           <div class="course-footer">
-            ${cardPrice(c)}
             ${statusPill(c.slug)}
           </div>
           <div class="course-actions">
@@ -147,15 +139,50 @@
   }
 
   function teacherCard(t) {
-    const initials = t.photo ? '' : '<i class="fa-solid fa-user" aria-hidden="true"></i>';
-    const photo = t.photo ? `<img src="${esc(t.photo)}" alt="${esc(t.name)}">` : initials;
+    const photo = t.photoUrl
+      ? `<img src="${esc(API_ORIGIN + t.photoUrl)}" alt="${esc(t.name)}" width="480" height="480" loading="lazy" decoding="async">`
+      : '<i class="fa-solid fa-user" aria-hidden="true"></i>';
+    const courses = (t.courseSlugs || []).map(findCourse).filter(Boolean);
     return `
       <article class="teacher-card">
         <div class="teacher-photo">${photo}</div>
         <h3>${esc(t.name)}</h3>
-        <p class="teacher-role">${esc(t.role)}</p>
-        <p class="teacher-bio">${esc(t.bio)}</p>
+        <p class="teacher-role">${esc(t.title)}</p>
+        ${t.bio ? `<p class="teacher-bio">${esc(t.bio)}</p>` : ''}
+        ${courses.length ? `<ul class="teacher-courses">${courses.map(c => `<li><a href="${R}${courseUrl(c.slug)}">${esc(c.name)}</a></li>`).join('')}</ul>` : ''}
+        ${t.linkedinUrl ? `<a class="teacher-link" href="${esc(t.linkedinUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin" aria-hidden="true"></i> LinkedIn</a>` : ''}
       </article>`;
+  }
+
+  /* ---------- Docentes (los publica el administrador desde el campus) ---------- */
+  const API_ORIGIN = ['localhost', '127.0.0.1'].includes(location.hostname) ? `http://${location.hostname}:3000` : '';
+  function loadTeachers() {
+    if (location.hostname.endsWith('github.io')) return Promise.resolve(TEACHERS);
+    return fetch(`${API_ORIGIN}/teachers`, { credentials: 'omit' })
+      .then(r => (r.ok ? r.json() : []))
+      .catch(() => []);
+  }
+  function renderTeachers(list) {
+    const homeSection = $('#teachers-section');
+    if (homeSection) {
+      homeSection.hidden = !list.length;
+      fill('#teachers-grid', list.slice(0, 4).map(teacherCard).join(''));
+    } else if ($('#teachers-grid')) {
+      fill('#teachers-grid', list.length
+        ? list.map(teacherCard).join('')
+        : '<div class="empty full-row"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i><p>Muy pronto presentaremos aquí a nuestro equipo docente.</p></div>');
+    }
+    const box = $('#course-teachers');
+    const slug = document.body.dataset.slug || new URLSearchParams(location.search).get('c');
+    if (box && slug) {
+      const mine = list.filter(t => (t.courseSlugs || []).includes(slug));
+      if (mine.length) box.innerHTML = `<div class="course-teachers">${mine.map(t => `
+        <div class="course-teacher">
+          <div class="teacher-photo sm">${t.photoUrl ? `<img src="${esc(API_ORIGIN + t.photoUrl)}" alt="" width="96" height="96" loading="lazy">` : '<i class="fa-solid fa-user" aria-hidden="true"></i>'}</div>
+          <div><strong>${esc(t.name)}</strong><span>${esc(t.title)}</span>${t.bio ? `<p>${esc(t.bio)}</p>` : ''}
+            ${t.linkedinUrl ? `<a class="teacher-link" href="${esc(t.linkedinUrl)}" target="_blank" rel="noopener"><i class="fa-brands fa-linkedin" aria-hidden="true"></i> LinkedIn</a>` : ''}</div>
+        </div>`).join('')}</div>`;
+    }
   }
 
   function faqList(items) {
@@ -211,7 +238,6 @@
       fill('#kids-grid', COURSES.filter(c => c.line === 'kids').map(courseCard).join(''));
       fill('#upcoming-list', byStart(COURSES).slice(0, 4).map(upcomingRow).join(''));
       renderNextStart();
-      fill('#teachers-grid', TEACHERS.map(teacherCard).join(''));
       fill('#faq-list', faqList(FAQ));
       document.querySelectorAll('[data-count-courses]').forEach(el => { el.textContent = COURSES.length; });
     },
@@ -299,11 +325,11 @@
               <div class="info-block">
                 <h2><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Metodología</h2>
                 <p>Clases 100% en vivo por Zoom, prácticas desde la primera sesión y un proyecto final. Todas las clases se graban
-                  y quedan disponibles en el Campus Virtual hasta ${F.recordingsMonths} meses después de terminar el curso.</p>
+                  y quedan disponibles en el Campus Virtual.</p>
               </div>
               <div class="info-block">
                 <h2><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Docente</h2>
-                <p>Por confirmar.</p>
+                <div id="course-teachers"><p>Por confirmar.</p></div>
               </div>
               <div class="info-block">
                 <h2><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Preguntas frecuentes</h2>
@@ -320,7 +346,7 @@
                   <li><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Clases</span><strong>${classesText(c)}</strong></li>
                   <li><i class="fa-solid fa-repeat" aria-hidden="true"></i><span>Frecuencia</span><strong>${frequencyText(c)}</strong></li>
                   <li><i class="fa-solid fa-video" aria-hidden="true"></i><span>Modalidad</span><strong>${F.modality}</strong></li>
-                  <li><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Grabaciones</span><strong>${F.recordingsMonths} meses</strong></li>
+                  <li><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><span>Grabaciones</span><strong>Todas las clases</strong></li>
                 </ul>
                 <a href="${enrollHref(c)}" class="btn btn-primary btn-block" target="_blank" rel="noopener">
                   <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Inscribirme por WhatsApp
@@ -342,9 +368,7 @@
       fill('#upcoming-list', byStart(COURSES).map(upcomingRow).join(''));
     },
 
-    docentes() {
-      fill('#teachers-grid', TEACHERS.map(teacherCard).join(''));
-    },
+    docentes() {},
 
     nosotros() {},
 
@@ -379,4 +403,5 @@
   };
 
   if (pages[page]) pages[page]();
+  if ($('#teachers-grid') || $('#course-teachers')) loadTeachers().then(renderTeachers);
 });

@@ -41,7 +41,6 @@ const COURSE_FORMAT = {
   perWeek: 2,
   weeks: 8,
   modality: 'Online en vivo (Zoom)',
-  recordingsMonths: 6,
   paymentDays: 7
 };
 
@@ -207,13 +206,8 @@ const COURSES = [
 /* Próximos inicios (respaldo): las fechas reales vienen de los grupos del campus (catalog.js). */
 const UPCOMING = COURSES.map(c => ({ slug: c.slug, date: null, schedule: null }));
 
-/* Docentes: pendientes de confirmar (nombre, foto y perfil) */
-const TEACHERS = [
-  { name: 'Docente por confirmar', role: 'Programación y Python', bio: 'Perfil en preparación.', photo: null },
-  { name: 'Docente por confirmar', role: 'Inteligencia Artificial', bio: 'Perfil en preparación.', photo: null },
-  { name: 'Docente por confirmar', role: 'Ciberseguridad', bio: 'Perfil en preparación.', photo: null },
-  { name: 'Docente por confirmar', role: 'Kids & Teens', bio: 'Perfil en preparación.', photo: null }
-];
+/* Docentes: los publica el administrador desde el campus (Docentes del portal); main.js los trae de /teachers. */
+const TEACHERS = [];
 
 const FAQ = [
   {
@@ -221,8 +215,8 @@ const FAQ = [
     a: 'Son 100% online y en vivo por Zoom. Ciberseguridad y los niveles Kids & Teens tienen 16 clases de 2 horas, dos veces por semana (32 horas en 8 semanas). Programación con Python Aplicado a la Inteligencia Artificial dura 60 horas en 2.5 meses, e IA Generativa y Agentes Inteligentes tiene 32 horas en 11 sesiones.'
   },
   {
-    q: '¿Cuánto cuesta cada curso?',
-    a: 'Programación con Python Aplicado a la Inteligencia Artificial cuesta S/ 420 (antes S/ 550), al contado o en 2 cuotas de S/ 210. IA Generativa y Agentes Inteligentes cuesta S/ 420 (antes S/ 549), al contado o en 2 cuotas de S/ 210. Ciberseguridad cuesta S/ 650 en un solo pago. Los cursos Kids & Teens tienen precio especial: Coding Explorers y Game Creators S/ 480 (antes S/ 600) y Young Developers S/ 500 (antes S/ 650), en pago completo, en 2 cuotas o con una reserva de S/ 100 más 2 cuotas.'
+    q: '¿Dónde veo la inversión y las facilidades de pago?',
+    a: 'En la ficha de cada programa: entra al curso que te interesa y verás la inversión, las facilidades de pago (cuotas o reserva) y las fechas de inicio. También puedes consultarnos por WhatsApp.'
   },
   {
     q: '¿Cómo me inscribo?',
@@ -234,7 +228,7 @@ const FAQ = [
   },
   {
     q: '¿Y si no puedo asistir a una clase?',
-    a: 'Todas las clases se graban. Tendrás acceso a las grabaciones y materiales en el Campus Virtual hasta 6 meses después de terminar el curso.'
+    a: 'Todas las clases se graban. Encontrarás las grabaciones y los materiales en el Campus Virtual.'
   },
   {
     q: '¿Cómo inscribo a mi hijo o hija en Kids & Teens?',

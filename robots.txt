@@ -6,6 +6,7 @@ Disallow: /auth/
 Disallow: /admin/
 Disallow: /me
 Disallow: /account-requests
+Disallow: /complaints
 Disallow: /health
 # Datos de cursos en JSON (las fichas estan en /cursos/); las imagenes si se indexan
 Disallow: /courses/

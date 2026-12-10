@@ -17,6 +17,13 @@ const CONFIG = {
   whatsappLabel: '+51 983 859 873',
   email: 'contacto@emcinnovate.com',
   location: 'Perú · Clases 100% online en vivo',
+  // Horario de atención (POR CONFIRMAR): null = no se muestra.
+  hours: null,
+  // WhatsApp por público: cada opción abre el chat con un mensaje distinto para saber de dónde viene la consulta.
+  whatsappAudiences: [
+    { id: 'adultos', label: 'Cursos para jóvenes y adultos', icon: 'fa-solid fa-laptop-code', text: 'Hola, quiero información sobre los cursos para jóvenes y adultos de EMC Academy.' },
+    { id: 'kids', label: 'Kids & Teens (para mi hijo/a)', icon: 'fa-solid fa-rocket', text: 'Hola, quiero información sobre Kids & Teens para mi hijo/a.' }
+  ],
   social: {
     facebook: '#',
     instagram: '#',
@@ -197,7 +204,7 @@ const COURSES = [
   }
 ];
 
-/* Próximos inicios: aún sin fechas confirmadas */
+/* Próximos inicios (respaldo): las fechas reales vienen de los grupos del campus (catalog.js). */
 const UPCOMING = COURSES.map(c => ({ slug: c.slug, date: null, schedule: null }));
 
 /* Docentes: pendientes de confirmar (nombre, foto y perfil) */

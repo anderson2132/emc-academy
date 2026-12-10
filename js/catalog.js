@@ -49,8 +49,11 @@ window.EMC_CATALOG_READY = (function () {
     COURSES.splice(0, COURSES.length, ...list.map(toPortal));
     Object.keys(PRICING).forEach(k => delete PRICING[k]);
     list.forEach(c => { PRICING[c.slug] = toPricing(c); });
-    const starts = new Map(UPCOMING.map(u => [u.slug, u]));
-    UPCOMING.splice(0, UPCOMING.length, ...COURSES.map(c => starts.get(c.slug) || { slug: c.slug, date: null, schedule: null }));
+    // Próximo inicio = primer grupo programado en el campus (fecha YYYY-MM-DD y horario).
+    UPCOMING.splice(0, UPCOMING.length, ...list.map(c => {
+      const next = (c.nextStarts || [])[0];
+      return { slug: c.slug, date: next ? next.date : null, schedule: next ? next.schedule : null };
+    }));
     return 'api';
   };
 

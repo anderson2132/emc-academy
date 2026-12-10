@@ -51,10 +51,66 @@
   const waHref = text => `https://wa.me/${CONFIG.whatsapp}?text=${encodeURIComponent(text)}`;
   // La matrícula la hace el equipo (admin): el botón "Inscribirme" abre WhatsApp con el curso ya indicado.
   const enrollHref = c => waHref(`Hola, quiero inscribirme en el curso ${c.name}${c.line === 'kids' ? ' para mi hijo/a' : ''}.`);
-  const startLabel = slug => {
-    const u = UPCOMING.find(x => x.slug === slug);
-    return u && u.date ? u.date : 'Por anunciar';
-  };
+  // Fechas de inicio: vienen como YYYY-MM-DD (día en Lima); se muestran como "lun. 12 ene. 2027".
+  const startOf = slug => UPCOMING.find(x => x.slug === slug && x.date) || null;
+  const dateText = (iso, opts = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) =>
+    new Date(`${iso}T12:00:00-05:00`).toLocaleDateString('es-PE', { timeZone: 'America/Lima', ...opts });
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const startLabel = slug => { const u = startOf(slug); return u ? esc(dateText(u.date)) : 'Por anunciar'; };
+  const statusPill = slug => startOf(slug)
+    ? '<span class="status status-open">Inscripciones abiertas</span>'
+    : '<span class="status status-soon">Inscripciones próximamente</span>';
+
+  /* Portada: tarjeta del próximo inicio con cuenta regresiva (o aviso si aún no hay grupos) */
+  function renderNextStart() {
+    const box = $('#next-start');
+    if (!box) return;
+    const dated = UPCOMING.filter(u => u.date && findCourse(u.slug)).sort((a, b) => a.date.localeCompare(b.date));
+    if (!dated.length) {
+      box.innerHTML = `
+        <span class="next-start-eyebrow"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Próximos inicios</span>
+        <h2 class="next-start-title">Estamos armando los nuevos grupos</h2>
+        <p class="next-start-text">Déjanos tu WhatsApp y te avisamos apenas abra tu curso, con fechas y horarios.</p>
+        <ul class="next-start-list">${COURSES.slice(0, 4).map(c => `<li><i class="${esc(c.icon)}" aria-hidden="true"></i> ${esc(c.name)}</li>`).join('')}</ul>
+        <div class="next-start-actions">
+          <a class="btn btn-primary" href="${waHref('Hola, quiero que me avisen cuando abran los próximos grupos de EMC Academy.')}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Avísame</a>
+          <a class="btn btn-ghost" href="${R}proximos-inicios.html">Ver calendario</a>
+        </div>`;
+      return;
+    }
+    const first = dated[0];
+    const c = findCourse(first.slug);
+    const others = dated.slice(1, 3).map(u => ({ u, c: findCourse(u.slug) }));
+    box.innerHTML = `
+      ${c.image ? `<img class="next-start-img" src="${esc(c.imageCard || c.image)}" alt="" width="640" height="360" decoding="async">` : ''}
+      <div class="next-start-body">
+        <span class="next-start-eyebrow"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Próximo inicio</span>
+        <h2 class="next-start-title"><a href="${R}${courseUrl(c.slug)}">${esc(c.name)}</a></h2>
+        <p class="next-start-date"><strong>${esc(cap(dateText(first.date, { weekday: 'long', day: 'numeric', month: 'long' })))}</strong>${first.schedule ? ` · ${esc(first.schedule)}` : ''}</p>
+        <div class="countdown" data-countdown="${esc(first.date)}" aria-live="off"></div>
+        <div class="next-start-actions">
+          <a class="btn btn-primary" href="${enrollHref(c)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Separa tu vacante</a>
+          <a class="btn btn-ghost" href="${R}${courseUrl(c.slug)}">Ver programa</a>
+        </div>
+        ${others.length ? `<ul class="next-start-more">${others.map(o => `<li><a href="${R}${courseUrl(o.c.slug)}"><span>${esc(o.c.name)}</span><strong>${esc(dateText(o.u.date, { day: 'numeric', month: 'short' }))}</strong></a></li>`).join('')}</ul>` : ''}
+      </div>`;
+    startCountdowns();
+  }
+
+  function startCountdowns() {
+    const els = document.querySelectorAll('[data-countdown]');
+    if (!els.length) return;
+    const tick = () => els.forEach(el => {
+      const ms = new Date(`${el.dataset.countdown}T00:00:00-05:00`).getTime() - Date.now();
+      if (ms <= 0) { el.innerHTML = '<span class="countdown-today">¡Empieza hoy!</span>'; return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+      el.innerHTML = [[d, d === 1 ? 'día' : 'días'], [h, 'horas'], [m, 'min']]
+        .map(([n, l]) => `<span><strong>${String(n).padStart(2, '0')}</strong><small>${l}</small></span>`).join('');
+      el.setAttribute('aria-label', `Faltan ${d} días, ${h} horas y ${m} minutos`);
+    });
+    tick();
+    setInterval(tick, 30000);
+  }
 
   /* ---------- Componentes ---------- */
   function courseCard(c) {
@@ -80,7 +136,7 @@
           </ul>
           <div class="course-footer">
             ${cardPrice(c)}
-            <span class="status status-soon">Inscripciones próximamente</span>
+            ${statusPill(c.slug)}
           </div>
           <div class="course-actions">
             <a href="${R}${courseUrl(c.slug)}" class="btn btn-ghost btn-sm">Ver programa</a>
@@ -121,13 +177,19 @@
         <div class="upcoming-date">
           <span>Inicio</span>
           <strong>${startLabel(c.slug)}</strong>
+          ${startOf(c.slug) && startOf(c.slug).schedule ? `<small>${esc(startOf(c.slug).schedule)}</small>` : ''}
         </div>
-        <a class="btn btn-ghost btn-sm" href="${waHref(`Hola, quiero que me avisen cuando inicie el curso ${c.name}.`)}" target="_blank" rel="noopener">
-          <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Avísame
-        </a>
+        ${startOf(c.slug)
+          ? `<a class="btn btn-primary btn-sm" href="${enrollHref(c)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Inscribirme</a>`
+          : `<a class="btn btn-ghost btn-sm" href="${waHref(`Hola, quiero que me avisen cuando inicie el curso ${c.name}.`)}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Avísame</a>`}
       </li>`;
   }
 
+  // Cursos con fecha primero (la más cercana arriba); luego los que aún no tienen grupo.
+  const byStart = list => list.slice().sort((a, b) => {
+    const x = startOf(a.slug), y = startOf(b.slug);
+    return x && y ? x.date.localeCompare(y.date) : x ? -1 : y ? 1 : 0;
+  });
   const fill = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
 
   /* ---------- Búsqueda (home y catálogo) ---------- */
@@ -147,7 +209,8 @@
       bindSearchForm();
       fill('#featured-grid', COURSES.filter(c => c.line === 'programas').map(courseCard).join(''));
       fill('#kids-grid', COURSES.filter(c => c.line === 'kids').map(courseCard).join(''));
-      fill('#upcoming-list', COURSES.slice(0, 4).map(upcomingRow).join(''));
+      fill('#upcoming-list', byStart(COURSES).slice(0, 4).map(upcomingRow).join(''));
+      renderNextStart();
       fill('#teachers-grid', TEACHERS.map(teacherCard).join(''));
       fill('#faq-list', faqList(FAQ));
       document.querySelectorAll('[data-count-courses]').forEach(el => { el.textContent = COURSES.length; });
@@ -184,7 +247,7 @@
       const c = findCourse(document.body.dataset.slug || new URLSearchParams(location.search).get('c'));
       const root = $('#program');
       if (!c) {
-        root.innerHTML = `<section class="section"><div class="container empty">
+        root.innerHTML = `<section class="section light"><div class="container empty">
           <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
           <p>No encontramos este programa.</p>
           <a href="${R}programas.html" class="btn btn-primary">Ver todos los programas</a></div></section>`;
@@ -211,7 +274,7 @@
           </div>
         </section>
 
-        <section class="section">
+        <section class="section light">
           <div class="container program-layout">
             <div class="program-main">
               ${c.image ? `<figure class="program-cover"><img src="${esc(c.image)}" alt="${esc(c.imageAlt || c.name)}" width="1200" height="675"></figure>` : ''}
@@ -276,7 +339,7 @@
     },
 
     inicios() {
-      fill('#upcoming-list', COURSES.map(upcomingRow).join(''));
+      fill('#upcoming-list', byStart(COURSES).map(upcomingRow).join(''));
     },
 
     docentes() {

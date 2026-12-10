@@ -22,9 +22,9 @@
   <link rel="preload" href="assets/fonts/inter-latin-v21.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/sora-latin-v17.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" as="style" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/fonts.css?v=20261209a">
-  <link rel="stylesheet" href="css/styles.css?v=20261209a">
-<link rel="stylesheet" href="css/theme-portal.css?v=20261209a">
+  <link rel="stylesheet" href="css/fonts.css?v=20261210a">
+  <link rel="stylesheet" href="css/styles.css?v=20261210a">
+<link rel="stylesheet" href="css/theme-portal.css?v=20261210a">
 </head>
 <body data-page="inicio" data-root="">
 <main id="main">
@@ -41,39 +41,26 @@
           <a href="programas.html" class="btn btn-primary">Ver programas <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
           <a href="kids-teens.html" class="btn btn-ghost"><i class="fa-solid fa-rocket" aria-hidden="true"></i> Kids &amp; Teens</a>
         </div>
-        <div class="hero-stats">
-          <div><strong data-count-courses>6</strong><span>cursos</span></div>
-          <div><strong>Zoom</strong><span>clases en vivo</span></div>
-          <div><strong>100%</strong><span>online en vivo</span></div>
-        </div>
       </div>
-      <div class="hero-visual">
-        <div class="hero-logo-card" role="img" aria-label="EMC Academy">
-          <span class="logo hero-logo" aria-hidden="true">
-            <span class="logo-mark">
-              <img src="assets/img/emc-white.png" alt="" width="84" height="32">
-              <svg class="logo-arrows" viewBox="0 0 40 40">
-                <path d="M4 14 L20 20 L20 34" fill="none" stroke="#f4f7fc" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-                <path d="M16 6 L34 13 L34 30" fill="none" stroke="#3b6bff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-              </svg>
-            </span>
-            <span class="logo-text">ACADEMY</span>
-          </span>
-        </div>
-        <div class="floating-card fc-1">
-          <i class="fa-solid fa-video" aria-hidden="true"></i>
-          <div><strong>Clases en vivo</strong><span>por Zoom, con tu docente</span></div>
-        </div>
-        <div class="floating-card fc-2">
-          <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
-          <div><strong>Todas se graban</strong><span>6 meses de acceso</span></div>
-        </div>
-      </div>
+      <aside class="next-start" id="next-start" aria-label="Próximo inicio">
+        <p class="next-start-loading">Cargando próximos inicios…</p>
+      </aside>
+    </div>
+  </section>
+
+
+  <!-- CIFRAS -->
+  <section class="stats-strip light" aria-label="EMC Academy en cifras">
+    <div class="container stats-grid">
+      <div class="stat-item"><i class="fa-solid fa-book-open" aria-hidden="true"></i><strong data-count-courses>6</strong><span>cursos online</span></div>
+      <div class="stat-item"><i class="fa-solid fa-video" aria-hidden="true"></i><strong>100%</strong><span>clases en vivo por Zoom</span></div>
+      <div class="stat-item"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i><strong>6 meses</strong><span>de acceso a grabaciones</span></div>
+      <div class="stat-item"><i class="fa-solid fa-rocket" aria-hidden="true"></i><strong>3 niveles</strong><span>de Kids &amp; Teens</span></div>
     </div>
   </section>
 
   <!-- BUSCADOR -->
-  <section class="search-band" aria-labelledby="search-title">
+  <section class="search-band light" aria-labelledby="search-title">
     <div class="container">
       <div class="search-box">
         <h2 id="search-title">¿Qué te gustaría aprender?</h2>
@@ -96,7 +83,7 @@
   </section>
 
   <!-- CATEGORÍAS -->
-  <section class="section" aria-labelledby="cat-title">
+  <section class="section light" aria-labelledby="cat-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Áreas</span>
@@ -133,7 +120,7 @@
   </section>
 
   <!-- PROGRAMAS DESTACADOS -->
-  <section class="section section-alt" aria-labelledby="feat-title">
+  <section class="section light alt" aria-labelledby="feat-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Programas</span>
@@ -146,12 +133,12 @@
   </section>
 
   <!-- PRÓXIMOS INICIOS -->
-  <section class="section" aria-labelledby="up-title">
+  <section class="section light" aria-labelledby="up-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Calendario</span>
         <h2 id="up-title">Próximos inicios</h2>
-        <p>Estamos programando los primeros grupos. Déjanos tu número y te avisamos cuando abra tu curso.</p>
+        <p>Fechas y horarios de los próximos grupos. Si tu curso aún no tiene fecha, pide que te avisemos.</p>
       </div>
       <ul class="upcoming-list" id="upcoming-list"></ul>
       <div class="section-cta"><a href="proximos-inicios.html" class="btn btn-ghost">Ver todos los inicios</a></div>
@@ -159,7 +146,7 @@
   </section>
 
   <!-- METODOLOGÍA -->
-  <section class="section section-alt" aria-labelledby="met-title">
+  <section class="section light alt" aria-labelledby="met-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Metodología</span>
@@ -176,7 +163,7 @@
   </section>
 
   <!-- BENEFICIOS -->
-  <section class="section" aria-labelledby="ben-title">
+  <section class="section light" aria-labelledby="ben-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Beneficios</span>
@@ -200,7 +187,7 @@
   </section>
 
   <!-- DOCENTES -->
-  <section class="section section-alt" aria-labelledby="doc-title">
+  <section class="section light alt" aria-labelledby="doc-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Docentes</span>
@@ -245,7 +232,7 @@
   </section>
 
   <!-- FAQ -->
-  <section class="section section-alt" aria-labelledby="faq-title">
+  <section class="section light alt" aria-labelledby="faq-title">
     <div class="container">
       <div class="section-head">
         <span class="eyebrow">Preguntas frecuentes</span>
@@ -255,24 +242,10 @@
     </div>
   </section>
 
-  <!-- CONTACTO / INSCRIPCIÓN -->
-  <section class="section" aria-labelledby="cta-title">
-    <div class="container">
-      <div class="cta-band">
-        <h2 id="cta-title">¿Listo para empezar?</h2>
-        <p>Crea tu cuenta en el Campus Virtual y solicita tu inscripción, o escríbenos y te ayudamos a elegir tu curso.</p>
-        <div class="cta-actions">
-          <a href="campus/login.html" class="btn btn-white"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Crear mi cuenta</a>
-          <a href="contacto.html" class="btn btn-ghost">Contáctanos</a>
-        </div>
-      </div>
-    </div>
-  </section>
-
 </main>
-<script src="js/data.js?v=20261209a"></script>
-<script src="js/catalog.js?v=20261209a"></script>
-<script src="js/layout.js?v=20261209a"></script>
-<script src="js/main.js?v=20261209a"></script>
+<script src="js/data.js?v=20261210a"></script>
+<script src="js/catalog.js?v=20261210a"></script>
+<script src="js/layout.js?v=20261210a"></script>
+<script src="js/main.js?v=20261210a"></script>
 </body>
 </html>
